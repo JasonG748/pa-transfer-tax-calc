@@ -691,6 +691,7 @@
     h += '<div class="sums"><div class="sum"><h5>Estimated Funds to Close</h5><div class="rows">' + funds + '</div><div class="big"><span>Est. funds to close</span><span>' + money(r.funds) + '</span></div></div>' +
       '<div class="sum"><h5>Estimated Monthly Payment</h5><div class="rows">' + mo + '</div><div class="big"><span>Est. monthly payment</span><span>' + money(r.monthly) + '</span></div></div></div>';
 
+    if (r.rate) h += '<p class="ratenote">For scale: each &frac18;% in rate moves this monthly payment by ' + money(C.rateStep(r)) + '.</p>';
     if (doc.notes && doc.notes.trim()) h += '<div class="notes"><b>Notes</b>' + esc(doc.notes.trim()) + '</div>';
     h += '<div class="sign"><div><span>Buyer</span><span>Date</span></div><div><span>Co-buyer</span><span>Date</span></div></div>' + footHtml();
     $('#sheet').innerHTML = h;
@@ -757,7 +758,7 @@
     const steps = rs.map(r => r.rate ? C.rateStep(r) : 0).filter(x => x > 0);
     if (steps.length) {
       const lo = Math.min.apply(null, steps), hi = Math.max.apply(null, steps);
-      h += '<p class="ratenote">For scale: each &frac18;% in rate moves the monthly payment by about ' + (Math.round(lo) === Math.round(hi) ? money0(lo) : money0(lo) + '&ndash;' + money0(hi)) + ' on these loans.</p>';
+      h += '<p class="ratenote">For scale: each &frac18;% in rate moves the monthly payment by ' + (lo === hi ? money(lo) : money(lo) + ' to ' + money(hi)) + ' on these loans.</p>';
     }
     if (doc.notes && doc.notes.trim()) h += '<div class="notes"><b>Notes</b>' + esc(doc.notes.trim()) + '</div>';
     $('#compare').innerHTML = h + footHtml();

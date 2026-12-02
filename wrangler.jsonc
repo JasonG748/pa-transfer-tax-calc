@@ -1,11 +1,23 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "pa-transfer-tax-calc",
+  "main": "worker/index.js",
   "compatibility_date": "2026-05-02",
   "observability": {
     "enabled": true
   },
   "assets": {
-    "directory": "."
+    "directory": ".",
+    "binding": "ASSETS",
+    // the worker answers the account API and guards the members-only worksheet;
+    // every other page is served straight from static assets
+    "run_worker_first": ["/api/*", "/calcs/closing-costs", "/calcs/closing-costs/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "mbotp-worksheet" }
+  ],
+  "vars": {
+    // SHA-256 of the one-time code that creates the owner account
+    "OWNER_INVITE_HASH": "3e439ca95fb6286d6639e13bed96ba9c00e0b1cb5ea820e19bb17a6b2f81d743"
   }
 }

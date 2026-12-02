@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MBOTP Account</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --kelly:#00703C; --kelly-dark:#004D27; --kelly-light:#E6F2EB;
+    --silver:#A5ACAF; --silver-dark:#6B7174; --silver-light:#E8EAEB; --line:#D9DCDE;
+    --black:#0A0A0A; --charcoal:#2A2A2A; --white:#FFFFFF; --bad:#B3261E; --bad-bg:#FBEAE8;
+    --shadow:0 4px 24px rgba(0,0,0,0.10); --radius:10px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Figtree',system-ui,sans-serif; background:var(--silver-light); color:var(--black); min-height:100vh; }
+  button, input, select { font-family:inherit; font-size:inherit; color:inherit; }
+  button { cursor:pointer; }
+  :focus-visible { outline:2px solid var(--kelly); outline-offset:2px; }
+  header.site { background:var(--black); padding:18px 16px; text-align:center; border-bottom:3px solid var(--kelly); }
+  header.site h1 { font-weight:700; font-size:1.45rem; color:var(--white); letter-spacing:-0.01em; }
+  header.site h1 span { color:var(--kelly); }
+  header.site p { color:var(--silver); font-size:0.72rem; margin-top:4px; letter-spacing:0.06em; text-transform:uppercase; font-weight:500; }
+  .wrap { max-width:860px; margin:0 auto; padding:18px 16px 60px; }
+  .wrap.narrow { max-width:460px; }
+  .nav { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; align-items:center; }
+  .nav .sp { flex:1; }
+  .btn { display:inline-flex; align-items:center; gap:6px; padding:9px 14px; border-radius:7px; font-size:0.85rem; font-weight:600; background:var(--white); border:1.5px solid var(--silver); color:var(--charcoal); text-decoration:none; transition:all .15s; white-space:nowrap; }
+  .btn:hover { border-color:var(--kelly); color:var(--kelly); }
+  .btn.dark { background:var(--black); border-color:var(--black); color:var(--white); }
+  .btn.dark:hover { background:var(--kelly); border-color:var(--kelly); color:var(--white); }
+  .btn.go { background:var(--kelly); border-color:var(--kelly); color:var(--white); }
+  .btn.go:hover { background:var(--kelly-dark); border-color:var(--kelly-dark); color:var(--white); }
+  .btn.wide { width:100%; justify-content:center; padding:12px; font-size:0.95rem; }
+  .btn.sm { padding:5px 10px; font-size:0.78rem; }
+  .btn:disabled { opacity:.55; cursor:default; }
+  .card { background:var(--white); border-radius:var(--radius); box-shadow:var(--shadow); padding:22px; margin-bottom:14px; }
+  .card h2 { font-size:1.25rem; font-weight:800; letter-spacing:-0.01em; margin-bottom:4px; }
+  .card h3 { font-weight:700; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--kelly); margin-bottom:12px; }
+  .card p.lede { font-size:0.88rem; color:var(--charcoal); line-height:1.5; margin-bottom:16px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .grid .wide { grid-column:1 / -1; }
+  .f { display:flex; flex-direction:column; gap:4px; min-width:0; margin-bottom:12px; }
+  .grid .f { margin-bottom:0; }
+  .f > span { font-weight:600; font-size:0.8rem; }
+  .f > span small { font-weight:500; color:var(--silver-dark); }
+  .f input, .f select { width:100%; border:1.5px solid var(--silver); border-radius:8px; background:var(--white); padding:10px 11px; font-size:0.95rem; }
+  .f input:focus, .f select:focus { outline:none; border-color:var(--kelly); box-shadow:0 0 0 3px rgba(0,112,60,0.16); }
+  .f input[readonly] { background:var(--silver-light); color:var(--silver-dark); }
+  .msg { border-radius:8px; padding:10px 12px; font-size:0.86rem; font-weight:600; margin-bottom:12px; line-height:1.4; }
+  .msg.bad { background:var(--bad-bg); color:var(--bad); }
+  .msg.ok { background:var(--kelly-light); color:var(--kelly-dark); }
+  .switch { text-align:center; font-size:0.86rem; color:var(--charcoal); margin-top:14px; line-height:1.9; }
+  .switch button { border:0; background:none; color:var(--kelly); font-weight:700; padding:0; }
+  .switch button:hover { text-decoration:underline; }
+  .row { display:flex; gap:10px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .row:last-child { border-bottom:0; }
+  .row .nm { flex:1; min-width:180px; }
+  .row .nm b { display:block; font-size:0.92rem; }
+  .row .nm span { font-size:0.78rem; color:var(--silver-dark); }
+  .tag { font-size:0.68rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; padding:3px 8px; border-radius:100px; background:var(--kelly-light); color:var(--kelly-dark); }
+  .tag.off { background:var(--silver-light); color:var(--silver-dark); }
+  .codebox { background:var(--black); color:var(--white); border-radius:8px; padding:14px 16px; margin:12px 0; }
+  .codebox .c { font-size:1.35rem; font-weight:800; letter-spacing:0.08em; font-variant-numeric:tabular-nums; color:#5CC98D; word-break:break-all; }
+  .codebox p { font-size:0.8rem; color:var(--silver); margin-top:6px; line-height:1.45; }
+  footer { text-align:center; padding:8px 18px 26px; font-size:0.8rem; color:var(--charcoal); font-weight:600; }
+  footer a { color:var(--kelly); text-decoration:none; }
+  [hidden] { display:none !important; }
+  @media (max-width:560px) { .grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header class="site">
+  <h1>MBOTP <span>Account</span></h1>
+  <p>Closing Cost Worksheet</p>
+</header>
+
+<!-- signed out -->
+<div class="wrap narrow" id="vOut" hidden>
+  <div class="card">
+    <form id="fLogin">
+      <h2>Sign in</h2>
+      <p class="lede">Your fee templates and saved estimates are waiting.</p>
+      <div class="msg bad" data-err hidden></div>
+      <label class="f"><span>Email</span><input name="email" type="email" autocomplete="username" required></label>
+      <label class="f"><span>Password</span><input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="btn go wide" type="submit">Sign in</button>
+      <div class="switch">Have an invite code? <button type="button" data-show="fSignup">Create your account</button><br>Forgot your password? <button type="button" data-show="fReset">Use a reset code</button></div>
+    </form>
+
+    <form id="fSignup" hidden>
+      <h2>Create your account</h2>
+      <p class="lede">The worksheet is invite-only for now. Enter the code you were given.</p>
+      <div class="msg bad" data-err hidden></div>
+      <label class="f"><span>Invite code</span><input name="invite" autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX" required></label>
+      <label class="f"><span>Your name <small>as it should print on estimates</small></span><input name="name" autocomplete="name" required></label>
+      <label class="f"><span>Your NMLS ID</span><input name="nmls" inputmode="numeric" autocomplete="off" required></label>
+      <label class="f"><span>Email</span><input name="email" type="email" autocomplete="username" required></label>
+      <label class="f"><span>Password <small>at least 10 characters</small></span><input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
+      <button class="btn go wide" type="submit">Create account</button>
+      <div class="switch">Already have an account? <button type="button" data-show="fLogin">Sign in</button></div>
+    </form>
+
+    <form id="fReset" hidden>
+      <h2>Reset your password</h2>
+      <p class="lede">Ask whoever invited you for a reset code, then choose a new password here.</p>
+      <div class="msg bad" data-err hidden></div>
+      <label class="f"><span>Email</span><input name="email" type="email" autocomplete="username" required></label>
+      <label class="f"><span>Reset code</span><input name="code" autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX" required></label>
+      <label class="f"><span>New password <small>at least 10 characters</small></span><input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
+      <button class="btn go wide" type="submit">Set new password</button>
+      <div class="switch"><button type="button" data-show="fLogin">Back to sign in</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- signed in -->
+<div class="wrap" id="vIn" hidden>
+  <div class="nav">
+    <a href="/calcs/closing-costs/" class="btn go">Open the worksheet &rarr;</a>
+    <a href="/" class="btn">MBOTP home</a>
+    <span class="sp"></span>
+    <button class="btn" id="bOut" type="button">Sign out</button>
+  </div>
+
+  <div class="card">
+    <h3>My Account</h3>
+    <div class="msg ok" id="pOk" hidden>Saved.</div>
+    <div class="msg bad" id="pErr" hidden></div>
+    <form id="fProfile" class="grid">
+      <label class="f"><span>NMLS ID</span><input id="aNmls" readonly></label>
+      <label class="f"><span>Sign-in email</span><input id="aEmail" readonly></label>
+      <label class="f"><span>Name <small>prints on estimates</small></span><input data-p="name" autocomplete="name"></label>
+      <label class="f"><span>Title</span><input data-p="title" placeholder="Loan Officer"></label>
+      <label class="f"><span>Company</span><input data-p="company" autocomplete="organization"></label>
+      <label class="f"><span>Company NMLS ID</span><input data-p="companyNmls" inputmode="numeric"></label>
+      <label class="f"><span>Phone</span><input data-p="phone" autocomplete="tel"></label>
+      <label class="f"><span>Email on estimates</span><input data-p="email" type="email"></label>
+      <label class="f wide"><span>Licensed office address</span><input data-p="street" autocomplete="street-address" placeholder="Street and suite"></label>
+      <label class="f"><span>City</span><input data-p="city" autocomplete="address-level2"></label>
+      <div class="grid" style="gap:12px">
+        <label class="f"><span>State</span><input data-p="state" maxlength="2" autocomplete="address-level1" placeholder="PA"></label>
+        <label class="f"><span>ZIP</span><input data-p="zip" inputmode="numeric" autocomplete="postal-code"></label>
+      </div>
+      <label class="f wide"><span>Estimate colors <small>how your printed worksheets look</small></span><select data-p="theme"><option value="rate">Rate &mdash; red, charcoal &amp; cream</option><option value="kelly">MBOTP &mdash; kelly green &amp; black</option></select></label>
+      <div class="wide"><button class="btn go" type="submit">Save my info</button></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3>Change Password</h3>
+    <div class="msg ok" id="wOk" hidden>Password changed.</div>
+    <div class="msg bad" id="wErr" hidden></div>
+    <form id="fPw" class="grid">
+      <label class="f"><span>Current password</span><input name="current" type="password" autocomplete="current-password" required></label>
+      <label class="f"><span>New password <small>at least 10 characters</small></span><input name="next" type="password" autocomplete="new-password" minlength="10" required></label>
+      <div class="wide"><button class="btn" type="submit">Change password</button></div>
+    </form>
+  </div>
+
+  <div id="admin" hidden>
+    <div class="card">
+      <h3>Invites</h3>
+      <p class="lede">Each code lets one person create an account and is good for 30 days. The full code is shown once, so copy it when you make it.</p>
+      <form id="fInvite" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <label class="f" style="flex:1;min-width:220px;margin:0"><span>Who is it for? <small>a note for you</small></span><input name="note" placeholder="Name or company" maxlength="120"></label>
+        <button class="btn go" type="submit">Create invite code</button>
+      </form>
+      <div id="newCode"></div>
+      <div id="invList" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <h3>Members</h3>
+      <div id="resetCode"></div>
+      <div id="userList"></div>
+    </div>
+  </div>
+</div>
+
+<footer>Built by the <a href="/">Mortgage Banker of the People</a></footer>
+
+<script>
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const next = (() => { const n = new URLSearchParams(location.search).get('next') || ''; return /^\/[A-Za-z0-9\/_-]*$/.test(n) ? n : ''; })();
+  async function api(method, path, body) {
+    let res;
+    try { res = await fetch(path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' }); }
+    catch (e) { throw new Error('Couldn’t reach the server. Check your connection and try again.'); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { const err = new Error(data.error || 'Something went wrong. Try again.'); err.status = res.status; throw err; }
+    return data;
+  }
+  const day = t => new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  let me = null, profile = {};
+
+  /* ── signed-out forms ── */
+  $$('[data-show]').forEach(b => b.addEventListener('click', () => { ['fLogin', 'fSignup', 'fReset'].forEach(id => { $('#' + id).hidden = id !== b.dataset.show; }); $$('[data-err]').forEach(e => { e.hidden = true; }); }));
+  function wire(form, path, payload, done) {
+    form.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const err = form.querySelector('[data-err]'), btn = form.querySelector('button[type=submit]'), fd = Object.fromEntries(new FormData(form));
+      err.hidden = true; btn.disabled = true;
+      try { done(await api('POST', path, payload(fd)), fd); }
+      catch (e) { err.className = 'msg bad'; err.textContent = e.message; err.hidden = false; }
+      btn.disabled = false;
+    });
+  }
+  const enter = () => { if (next) location.href = next; else start(); };
+  wire($('#fLogin'), '/api/login', f => ({ email: f.email, password: f.password }), enter);
+  wire($('#fSignup'), '/api/signup', f => f, enter);
+  wire($('#fReset'), '/api/reset', f => f, () => { $('#fReset').hidden = true; $('#fLogin').hidden = false; const e = $('#fLogin [data-err]'); e.className = 'msg ok'; e.textContent = 'Password changed. Sign in with your new password.'; e.hidden = false; });
+  if (new URLSearchParams(location.search).get('invite')) { $('#fLogin').hidden = true; $('#fSignup').hidden = false; $('#fSignup [name=invite]').value = new URLSearchParams(location.search).get('invite'); }
+
+  /* ── signed in ── */
+  $('#bOut').addEventListener('click', async () => { await api('POST', '/api/logout', {}).catch(() => {}); location.href = '/account/'; });
+  $('#fProfile').addEventListener('submit', async ev => {
+    ev.preventDefault(); $('#pOk').hidden = true; $('#pErr').hidden = true;
+    $$('#fProfile [data-p]').forEach(el => { profile[el.dataset.p] = el.value.trim(); });
+    try { await api('PUT', '/api/profile', { profile }); $('#pOk').hidden = false; } catch (e) { $('#pErr').textContent = e.message; $('#pErr').hidden = false; }
+  });
+  $('#fPw').addEventListener('submit', async ev => {
+    ev.preventDefault(); $('#wOk').hidden = true; $('#wErr').hidden = true;
+    const f = Object.fromEntries(new FormData(ev.target));
+    try { await api('POST', '/api/password', f); $('#wOk').hidden = false; ev.target.reset(); } catch (e) { $('#wErr').textContent = e.message; $('#wErr').hidden = false; }
+  });
+
+  /* ── owner: invites + members ── */
+  const codeBox = (code, text) => '<div class="codebox"><div class="c">' + esc(code) + '</div><p>' + text + '</p></div>';
+  $('#fInvite').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    try {
+      const r = await api('POST', '/api/admin/invites', { note: ev.target.note.value });
+      $('#newCode').innerHTML = codeBox(r.code, 'Send this code, or this link: <span style="color:#fff">' + esc(location.origin + '/account/?invite=' + r.code) + '</span><br>It won’t be shown again.');
+      ev.target.reset(); loadAdmin();
+    } catch (e) { $('#newCode').innerHTML = '<div class="msg bad">' + esc(e.message) + '</div>'; }
+  });
+  async function loadAdmin() {
+    const d = await api('GET', '/api/admin/overview');
+    $('#invList').innerHTML = d.invites.length ? d.invites.map(i => {
+      const state = i.used_at ? '<span class="tag">Used by ' + esc(i.used_by || 'a member') + '</span>' : i.expires < d.now ? '<span class="tag off">Expired</span>' : '<span class="tag off">Not used yet</span>';
+      return '<div class="row"><div class="nm"><b>' + esc(i.hint) + '-&bull;&bull;&bull;&bull;-&bull;&bull;&bull;&bull;-&bull;&bull;&bull;&bull;' + (i.note ? ' &middot; ' + esc(i.note) : '') + '</b><span>Created ' + day(i.created) + (i.used_at ? '' : ' &middot; expires ' + day(i.expires)) + '</span></div>' + state +
+        (i.used_at ? '' : '<button class="btn sm" data-revoke="' + esc(i.id) + '" type="button">Revoke</button>') + '</div>';
+    }).join('') : '<p class="lede" style="margin:8px 0 0">No invites yet.</p>';
+    $('#userList').innerHTML = d.users.map(u => '<div class="row"><div class="nm"><b>' + esc(u.name) + '</b><span>' + esc(u.email) + ' &middot; NMLS ' + esc(u.nmls) + ' &middot; joined ' + day(u.created) + '</span></div>' +
+      (u.role === 'owner' ? '<span class="tag">Owner</span>' : u.disabled ? '<span class="tag off">Turned off</span>' : '') +
+      '<button class="btn sm" data-reset="' + esc(u.id) + '" type="button">Reset password</button>' +
+      (u.role === 'owner' ? '' : '<button class="btn sm" data-toggle="' + esc(u.id) + '" data-on="' + (u.disabled ? 0 : 1) + '" type="button">' + (u.disabled ? 'Turn back on' : 'Turn off access') + '</button>') + '</div>').join('');
+  }
+  $('#admin').addEventListener('click', async ev => {
+    const rv = ev.target.closest('[data-revoke]'), rs = ev.target.closest('[data-reset]'), tg = ev.target.closest('[data-toggle]');
+    try {
+      if (rv) { await api('DELETE', '/api/admin/invites/' + rv.dataset.revoke, {}); loadAdmin(); }
+      else if (rs) { const r = await api('POST', '/api/admin/users/' + rs.dataset.reset + '/reset', {}); $('#resetCode').innerHTML = codeBox(r.code, 'Reset code, good for 24 hours. The member enters it under “Forgot your password?” on the sign-in page. It won’t be shown again.'); }
+      else if (tg) { if (tg.dataset.on === '1' && !confirm('Turn off this member’s access? They will be signed out and won’t be able to sign in.')) return; await api('POST', '/api/admin/users/' + tg.dataset.toggle + '/' + (tg.dataset.on === '1' ? 'disable' : 'enable'), {}); loadAdmin(); }
+    } catch (e) { alert(e.message); }
+  });
+
+  async function start() {
+    let d = null;
+    try { d = await api('GET', '/api/data'); } catch (e) { if (e.status !== 401) { $('#vOut').hidden = false; const el = $('#fLogin [data-err]'); el.textContent = e.message; el.hidden = false; return; } }
+    if (!d) { $('#vOut').hidden = false; $('#vIn').hidden = true; return; }
+    me = d.user; profile = d.profile || {};
+    $('#vOut').hidden = true; $('#vIn').hidden = false;
+    $('#aNmls').value = me.nmls; $('#aEmail').value = me.email;
+    $$('#fProfile [data-p]').forEach(el => { el.value = profile[el.dataset.p] != null ? profile[el.dataset.p] : (el.dataset.p === 'name' ? me.name : el.dataset.p === 'email' ? me.email : el.dataset.p === 'theme' ? 'rate' : ''); });
+    $('#admin').hidden = me.role !== 'owner';
+    if (me.role === 'owner') loadAdmin().catch(() => {});
+  }
+  start();
+})();
+</script>
+</body>
+</html>

@@ -110,6 +110,8 @@
 
   /* the worksheet */
   .sheet { background:var(--white); border-radius:var(--radius); box-shadow:var(--shadow); padding:26px 28px 22px; font-size:13px; line-height:1.35; color:#111; }
+  /* Rate palette for the printed estimate: red accent, charcoal, cream. No logo. */
+  .sheet[data-theme=rate] { --kelly:#CF3338; --kelly-dark:#24272A; --kelly-light:#F6F5F3; --black:#24272A; --silver-light:#F6F5F3; --line:#E0DDD6; --silver-dark:#6F6B64; --white:#FFFEFB; color:#24272A; }
   .sheet .reg { font-size:1em; font-weight:600; text-align:center; text-wrap:balance; color:#111; padding-bottom:0.769em; margin-bottom:1.077em; border-bottom:1px solid var(--line); }
   .sh-head { display:flex; justify-content:space-between; gap:1.538em; align-items:flex-start; }
   .sh-kicker { font-size:0.74em; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--kelly); }
@@ -221,7 +223,7 @@
     header.site, footer.site, .toolbar, .inputs, .scn, .totals, .toast, dialog, .no-print { display:none !important; }
     .app { max-width:none; padding:0; } .cols { display:block; }
     .output { position:static; max-height:none; overflow:visible; border-radius:0; }
-    .sheet { box-shadow:none; border-radius:0; padding:0; font-size:var(--pf, 9.4pt); }
+    .sheet { box-shadow:none; border-radius:0; padding:0; font-size:var(--pf, 9.4pt); background:#fff; }
     .sheet .reg { font-size:12pt; }
     .sh-loan, .two, .sums { grid-template-columns:1fr 1fr; } .sh-head { flex-direction:row; } .sh-by { text-align:right; max-width:46%; }
     .sign { margin-top:2.4em; }
@@ -245,7 +247,8 @@
     <button class="btn" id="bNew">New</button>
     <button class="btn" id="bSave">Save</button>
     <button class="btn" id="bSaved">Saved estimates</button>
-    <button class="btn" id="bSettings">My info &amp; fee templates</button>
+    <button class="btn" id="bSettings">Fee templates</button>
+    <a class="btn" id="bAccount" href="/account/">Account</a>
     <button class="btn go" id="bPrint">Print / Save PDF</button>
   </div>
 
@@ -371,22 +374,8 @@
 <!-- settings -->
 <dialog id="dSettings">
   <div class="dlg">
-    <div class="dlg-h"><h2>My info &amp; fee templates</h2><button class="btn sm" data-close>Done</button></div>
-    <div class="dlg-tabs"><button data-tab="info" class="on">My info</button><button data-tab="tpl">Fee templates</button></div>
-    <div class="dlg-b" id="tab-info">
-      <p class="lede">This prints in the corner of every worksheet. It's saved in this browser only &mdash; nothing is uploaded.</p>
-      <div class="grid" style="max-width:640px">
-        <label class="f"><span>Your name</span><input type="text" data-p="name" autocomplete="name"></label>
-        <label class="f"><span>Title</span><input type="text" data-p="title" placeholder="Loan Officer, REALTOR&reg;&hellip;"></label>
-        <label class="f"><span>Company</span><input type="text" data-p="company" autocomplete="organization"></label>
-        <label class="f"><span>Your NMLS ID <small>if licensed</small></span><input type="text" data-p="nmls"></label>
-        <label class="f"><span>Company NMLS ID</span><input type="text" data-p="companyNmls"></label>
-        <label class="f"><span>Phone</span><input type="text" data-p="phone" autocomplete="tel"></label>
-        <label class="f"><span>Email</span><input type="text" data-p="email" autocomplete="email"></label>
-        <label class="f"><span>Office address</span><input type="text" data-p="address" autocomplete="street-address"></label>
-      </div>
-    </div>
-    <div class="dlg-b" id="tab-tpl" hidden>
+    <div class="dlg-h"><h2>Fee templates</h2><button class="btn sm" data-close>Done</button></div>
+    <div class="dlg-b" id="tab-tpl">
       <p class="lede">A template is your standard set of fees and defaults for an area. Every new estimate starts from it, and changes here flow into open estimates (rows you've edited by hand are left alone). Export a template to share it with your team.</p>
       <div class="trow">
         <label class="f" style="flex:1;min-width:200px"><span>Template</span><select id="teSel"></select></label>
@@ -429,7 +418,7 @@
 <dialog id="dSaved">
   <div class="dlg">
     <div class="dlg-h"><h2>Saved estimates</h2><button class="btn sm" data-close>Close</button></div>
-    <div class="dlg-b"><p class="lede">Saved in this browser on this device only.</p><div id="savedList"></div></div>
+    <div class="dlg-b"><p class="lede">Saved to your account &mdash; open them from any device you sign in on.</p><div id="savedList"></div></div>
   </div>
 </dialog>
 
@@ -454,14 +443,20 @@
     set(k, v) { try { localStorage.setItem('mbotp.ccw.' + k, JSON.stringify(v)); } catch (e) {} },
   };
   const okTpl = t => t && typeof t.name === 'string' && Array.isArray(t.fees) && t.defaults && t.defaults.down;
-  let profile = Object.assign({ name: '', title: '', company: '', nmls: '', companyNmls: '', phone: '', email: '', address: '' }, LS.get('profile', {}));
-  let templates = (LS.get('templates', []) || []).filter(okTpl);
-  if (!templates.length) templates = [C.starterTemplate()];
-  let saved = LS.get('saved', []) || [];
-  let doc = LS.get('draft', null);
-  if (!doc || !Array.isArray(doc.scenarios) || !doc.scenarios.length) doc = exampleDoc();
-  doc.active = Math.min(doc.active || 0, doc.scenarios.length - 1);
-  let R = null, saveT = null;
+  let user = null, profile = {}, templates = [C.starterTemplate()], saved = [], doc = null, R = null, saveT = null;
+
+  /* ── account: your info, templates and saved estimates live on the server ── */
+  async function api(method, path, body) {
+    let res;
+    try { res = await fetch(path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' }); }
+    catch (e) { throw new Error('Couldn\u2019t reach the server. Check your connection and try again.'); }
+    if (res.status === 401) { location.href = '/account/?next=' + encodeURIComponent(location.pathname); throw new Error('Sign in to continue.'); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Something went wrong. Try again.');
+    return data;
+  }
+  const saveDraft = () => LS.set('draft.' + user.id, doc);
+  const pushTemplates = () => api('PUT', '/api/templates', { templates }).catch(e => toast(e.message));
 
   function exampleDoc() {
     const e = C.newEstimate(templates[0], 'conv');
@@ -608,7 +603,7 @@
     if (doc.view === 'compare' && doc.scenarios.length > 1) renderCompare();
     $('#sheet').hidden = doc.view === 'compare' && doc.scenarios.length > 1;
     $('#compare').hidden = !$('#sheet').hidden;
-    if (!skipSave) { clearTimeout(saveT); saveT = setTimeout(() => LS.set('draft', doc), 250); }
+    if (!skipSave) { clearTimeout(saveT); saveT = setTimeout(() => saveDraft(), 250); }
   }
   function touched() { if (doc.example) { doc.example = false; } }
 
@@ -631,19 +626,24 @@
     (rows.length ? rows.map(x => kv(esc(x.name), money(x.amt))).join('') : '<div class="none">&mdash;</div>') + '</div>';
   const today = () => new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
   const REG = 'Your actual rate, payment, and costs could be higher. Get an official Loan Estimate before choosing a loan.';
+  function preparer() {
+    const p = profile || {}, line2 = [p.city, [p.state, p.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    return { name: p.name || user.name, title: p.title, nmls: user.nmls, company: p.company, companyNmls: p.companyNmls,
+      address: [p.street, line2].filter(Boolean).join(', '), phone: p.phone, email: p.email || user.email };
+  }
   function headHtml(sub) {
-    const p = profile, has = p.name || p.company;
+    const p = preparer(), has = p.name || p.company;
     const by = has ? '<div class="sh-by">' + (p.name ? '<strong>' + esc(p.name) + '</strong>' : '') +
       (p.title ? '<div>' + esc(p.title) + '</div>' : '') + (p.nmls ? '<div>NMLS ID ' + esc(p.nmls) + '</div>' : '') +
       (p.company ? '<div>' + esc(p.company) + (p.companyNmls ? ' &middot; NMLS ID ' + esc(p.companyNmls) : '') + '</div>' : '') +
       (p.address ? '<div class="muted">' + esc(p.address) + '</div>' : '') +
       ([p.phone, p.email].filter(Boolean).length ? '<div class="muted">' + [p.phone, p.email].filter(Boolean).map(esc).join(' &middot; ') + '</div>' : '') + '</div>'
-      : '<div class="sh-by empty no-print">Your name and contact info print here.<br>Add them under <b>My info &amp; fee templates</b>.</div>';
+      : '<div class="sh-by empty no-print">Your name and contact info print here.<br>Add them under <b>Account</b>.</div>';
     return '<p class="reg">' + REG + '</p><div class="sh-head"><div><div class="sh-kicker">' + esc(sub) + '</div><h2>Itemized Estimate of Transaction</h2>' +
       '<dl class="sh-meta"><dt>Prepared for</dt><dd>' + (esc(doc.borrower) || '&mdash;') + '</dd><dt>Property</dt><dd>' + (esc(doc.address) || '&mdash;') + '</dd><dt>Prepared</dt><dd>' + today() + '</dd></dl></div>' + by + '</div>';
   }
   function footHtml() {
-    const p = profile;
+    const p = preparer();
     return '<div class="sh-foot"><div>This is an estimate, not a Loan Estimate, a loan approval, or a commitment to lend. Title insurance is figured at the Pennsylvania filed Sale rate; mortgage insurance, taxes, and third-party fees are estimates and can change.' +
       (p.company ? ' ' + esc(p.company) + (p.companyNmls ? ', NMLS ID ' + esc(p.companyNmls) : '') + '.' : '') + '</div><div>Built with <b>MBOTP.com</b></div></div>';
   }
@@ -790,39 +790,44 @@
     if (!doc.example && !confirm('Start a new estimate? Save this one first if you want to keep it.')) return;
     const e = C.newEstimate(templates[0], 'conv');
     doc = { id: uid(), borrower: '', address: '', notes: '', scenarios: [e], active: 0, view: 'sheet', example: false };
-    fill(); LS.set('draft', doc); $('[data-d=borrower]').focus();
+    fill(); saveDraft(); $('[data-d=borrower]').focus();
   });
-  $('#bSave').addEventListener('click', () => {
-    saved = saved.filter(s => s.id !== doc.id);
-    saved.unshift({ id: doc.id, name: doc.borrower || doc.address || 'Untitled estimate', updated: Date.now(), funds: R.funds, doc: clone(doc) });
-    LS.set('saved', saved); LS.set('draft', doc); toast('Saved on this device');
+  $('#bSave').addEventListener('click', async () => {
+    const btn = $('#bSave'); btn.disabled = true;
+    try {
+      await api('PUT', '/api/estimates/' + doc.id, { name: doc.borrower || doc.address || 'Untitled estimate', funds: R.funds, options: doc.scenarios.length, doc });
+      saveDraft(); toast('Saved to your account');
+    } catch (e) { toast(e.message); }
+    btn.disabled = false;
   });
-  $('#bSaved').addEventListener('click', () => { renderSaved(); $('#dSaved').showModal(); });
+  $('#bSaved').addEventListener('click', async () => {
+    $('#savedList').innerHTML = '<p class="hint">Loading…</p>'; $('#dSaved').showModal();
+    try { saved = (await api('GET', '/api/data')).estimates; renderSaved(); } catch (e) { $('#savedList').innerHTML = '<p class="hint">' + esc(e.message) + '</p>'; }
+  });
   function renderSaved() {
-    $('#savedList').innerHTML = saved.length ? saved.map(s => '<div class="srow"><div class="nm"><b>' + esc(s.name) + '</b><span>' + new Date(s.updated).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) +
-      ' &middot; ' + s.doc.scenarios.length + (s.doc.scenarios.length > 1 ? ' options' : ' option') + ' &middot; ' + money(s.funds) + ' to close</span></div>' +
+    $('#savedList').innerHTML = saved.length ? saved.map(s => '<div class="srow"><div class="nm"><b>' + esc(s.name) + '</b><span>' + new Date(s.updated * 1000).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) +
+      ' &middot; ' + s.options + (s.options > 1 ? ' options' : ' option') + ' &middot; ' + money(s.funds) + ' to close</span></div>' +
       '<button class="btn sm go" data-open="' + esc(s.id) + '" type="button">Open</button><button class="btn sm" data-del="' + esc(s.id) + '" type="button">Delete</button></div>').join('')
       : '<p class="hint">Nothing saved yet. Use <b>Save</b> to keep an estimate here.</p>';
   }
-  $('#savedList').addEventListener('click', ev => {
+  $('#savedList').addEventListener('click', async ev => {
     const o = ev.target.closest('[data-open]'), d = ev.target.closest('[data-del]');
-    if (o) { const s = saved.find(x => x.id === o.dataset.open); if (s) { doc = clone(s.doc); doc.example = false; doc.scenarios.forEach(e => { if (!templates.find(t => t.id === e.tplId)) e.tplId = templates[0].id; }); fill(); LS.set('draft', doc); $('#dSaved').close(); } }
-    else if (d && confirm('Delete this saved estimate?')) { saved = saved.filter(x => x.id !== d.dataset.del); LS.set('saved', saved); renderSaved(); }
+    try {
+      if (o) {
+        const got = (await api('GET', '/api/estimates/' + o.dataset.open)).doc;
+        if (!got || !Array.isArray(got.scenarios) || !got.scenarios.length) throw new Error('That estimate couldn\u2019t be opened.');
+        doc = got; doc.example = false; doc.active = Math.min(doc.active || 0, doc.scenarios.length - 1);
+        doc.scenarios.forEach(e => { if (!templates.find(t => t.id === e.tplId)) e.tplId = templates[0].id; });
+        fill(); saveDraft(); $('#dSaved').close();
+      } else if (d && confirm('Delete this saved estimate?')) { await api('DELETE', '/api/estimates/' + d.dataset.del, {}); saved = saved.filter(x => x.id !== d.dataset.del); renderSaved(); }
+    } catch (e) { toast(e.message); }
   });
   $$('dialog [data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
 
-  /* ── settings: my info ── */
-  $('#bSettings').addEventListener('click', () => {
-    $$('[data-p]').forEach(el => { el.value = profile[el.dataset.p] || ''; });
-    $('#teSel').value = tplOf(est()).id; renderTplEditor(); $('#dSettings').showModal();
-  });
-  $('#dSettings').addEventListener('input', ev => { const el = ev.target; if (el.dataset.p) { profile[el.dataset.p] = el.value; LS.set('profile', profile); } });
-  $$('.dlg-tabs button').forEach(b => b.addEventListener('click', () => {
-    $$('.dlg-tabs button').forEach(x => x.classList.toggle('on', x === b));
-    $('#tab-info').hidden = b.dataset.tab !== 'info'; $('#tab-tpl').hidden = b.dataset.tab !== 'tpl';
-  }));
+  /* ── fee templates dialog ── */
+  $('#bSettings').addEventListener('click', () => { $('#teSel').value = tplOf(est()).id; renderTplEditor(); $('#dSettings').showModal(); });
   $('#dSettings').addEventListener('close', () => {
-    LS.set('templates', templates); fillTplSelects();
+    pushTemplates(); fillTplSelects();
     doc.scenarios.forEach(e => { if (!templates.find(t => t.id === e.tplId)) e.tplId = templates[0].id; syncFees(e); });
     fill();
   });
@@ -917,10 +922,22 @@
     rd.readAsText(file);
   });
 
-  /* ── go ── */
-  fillSelects();
-  doc.scenarios.forEach(e => { if (!templates.find(t => t.id === e.tplId)) e.tplId = templates[0].id; });
-  fill();
+  /* ── go: load the account, then the working draft ── */
+  (async function boot() {
+    let d;
+    try { d = await api('GET', '/api/data'); } catch (e) { $('#sheet').innerHTML = '<p class="hint">' + esc(e.message) + '</p>'; return; }
+    user = d.user; profile = d.profile || {};
+    const mine = (d.templates || []).filter(okTpl);
+    if (mine.length) templates = mine;
+    else { const local = (LS.get('templates', []) || []).filter(okTpl); if (local.length) templates = local; pushTemplates(); }
+    doc = LS.get('draft.' + user.id, null);
+    if (!doc || !Array.isArray(doc.scenarios) || !doc.scenarios.length) doc = exampleDoc();
+    doc.active = Math.min(doc.active || 0, doc.scenarios.length - 1);
+    doc.scenarios.forEach(e => { if (!templates.find(t => t.id === e.tplId)) e.tplId = templates[0].id; });
+    $('#bAccount').textContent = 'Account · ' + user.email;
+    $('#sheet').dataset.theme = $('#compare').dataset.theme = profile.theme || 'rate';
+    fillSelects(); fill();
+  })();
 })();
 </script>
 </body>

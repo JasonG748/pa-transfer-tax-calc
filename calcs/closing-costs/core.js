@@ -96,6 +96,15 @@
     {m:"Murrysville Municipality",c:"Westmoreland",r:1.5},
   ];
   const muniRate = name => { const m = MUNIS.find(x => x.m === name); return m ? m.r : STD_LOCAL_TT; };
+  const muniCounty = name => { const m = MUNIS.find(x => x.m === name); return m ? m.c : ''; };
+  const COUNTIES = ['Adams','Allegheny','Armstrong','Beaver','Bedford','Berks','Blair','Bradford','Bucks','Butler','Cambria','Cameron','Carbon','Centre','Chester','Clarion','Clearfield','Clinton','Columbia','Crawford','Cumberland','Dauphin','Delaware','Elk','Erie','Fayette','Forest','Franklin','Fulton','Greene','Huntingdon','Indiana','Jefferson','Juniata','Lackawanna','Lancaster','Lawrence','Lebanon','Lehigh','Luzerne','Lycoming','McKean','Mercer','Mifflin','Monroe','Montgomery','Montour','Northampton','Northumberland','Perry','Philadelphia','Pike','Potter','Schuylkill','Snyder','Somerset','Sullivan','Susquehanna','Tioga','Union','Venango','Warren','Washington','Wayne','Westmoreland','Wyoming','York'];
+
+  /* County recording fees come from the fee template: a row per county, plus
+     '*' for every county without its own row. */
+  function recFor(tpl, county) {
+    const t = (tpl && tpl.recording) || {}, r = (county && t[county]) || t['*'] || {};
+    return { deed: num(r.deed), mtg: num(r.mtg), listed: !!(county && t[county]) };
+  }
 
   /* ── Loan math ── */
   function payment(loan, ratePct, n) {
@@ -124,7 +133,7 @@
   const SECTIONS = { lender: 'Lender Fees', title: 'Title & Settlement', gov: 'Government Recording & Transfer', other: 'Other Charges' };
 
   /* ── The estimate → every figure on the worksheet ── */
-  function calc(e) {
+  function calc(e, tpl) {
     const W = [];                                   // plain-language warnings
     const price = num(e.price);
     const down = e.downMode === 'amt' ? Math.min(num(e.downAmt), price) : r2(price * num(e.downPct) / 100);
@@ -213,6 +222,13 @@
     if (upfront > 0 && !financed) S.lender.push({ name: upLabel + ' (' + upRate + '%)', amt: upfront, auto: true });
     if (tLender > 0) S.title.push({ name: "Lender's Title Insurance", amt: tLender, auto: true });
     if (tOwner > 0) S.title.push({ name: "Owner's Title Insurance" + (enh > 1 ? ' (Enhanced)' : ''), amt: tOwner, auto: true });
+    const recAuto = recFor(tpl, e.county);
+    const recDeed = r2(e.recDeed != null && e.recDeed !== '' ? num(e.recDeed) : recAuto.deed);
+    const recMtg = r2(e.recMtg != null && e.recMtg !== '' ? num(e.recMtg) : recAuto.mtg);
+    if (recDeed > 0) S.gov.push({ name: 'Recording Fee — Deed', amt: recDeed, auto: true });
+    if (recMtg > 0) S.gov.push({ name: 'Recording Fee — Mortgage', amt: recMtg, auto: true });
+    if (tpl && tpl.recording && price > 0 && !(recDeed > 0) && !(recMtg > 0))
+      W.push('No recording fees are set for ' + (e.county ? e.county + ' County' : 'this county') + ' — add them to your fee template, or enter them under Title & Transfer Tax.');
     if (ttBuyer > 0) S.gov.push({ name: 'Transfer Tax (' + +(ttRate * share).toFixed(3) + '%)', amt: ttBuyer, auto: true });
     const secTotals = {};
     let closing = 0;
@@ -269,6 +285,7 @@
       upfront, upRate, upAuto, upLabel, financed, loan, pi, mi, miRate, miAuto, miNote,
       title: { lender: tLender, owner: tOwner, total: tTotal },
       transfer: { local, rate: ttRate, total: ttTotal, buyer: ttBuyer },
+      recording: { deed: recDeed, mtg: recMtg, autoDeed: recAuto.deed, autoMtg: recAuto.mtg },
       sections: S, secTotals, closing, prepaid, reserves, prepaidTotal, reserveTotal, prepaidsTotal,
       credits, creditsTotal, funds, taxMo, hoiMo, floodMo, hoa, monthly, apr, financeCharge, warnings: W,
     };
@@ -292,10 +309,10 @@
         { id: 'f8', section: 'title', name: 'Notary Fee', amt: A(50), apr: false },
         { id: 'f9', section: 'title', name: 'Title Endorsements 100, 300, 900', amt: A(300), apr: false },
         { id: 'f10', section: 'title', name: 'Wire Fee', amt: A(25), apr: false },
-        { id: 'f11', section: 'gov', name: 'Recording Fees', amt: A(525.5), apr: false },
       ],
+      recording: { '*': { deed: 0, mtg: 0 }, Philadelphia: { deed: 256.75, mtg: 268.75 } },
       defaults: {
-        muni: 'Philadelphia', ttPayer: 'split', daysInterest: 15, moTax: 13, moIns: 3,
+        county: 'Philadelphia', muni: 'Philadelphia', ttPayer: 'split', daysInterest: 15, moTax: 13, moIns: 3,
         down: { conv: 20, fha: 3.5, va: 0, usda: 0 },
         ownersTitle: true, enhanced: false, enhancedPct: 20, hoiFirstYear: true,
       },
@@ -311,7 +328,7 @@
     return {
       label: '', tplId: tpl.id, loanType: t, fico: '760', price: 0, downMode: 'pct', downPct: num(d.down[t]), downAmt: 0,
       rate: 0, term: 30, points: 0, miManual: '', upfrontManual: '', financeUpfront: true, vaUse: 'first',
-      muni: d.muni || '', localRate: '', ttPayer: d.ttPayer || 'split',
+      county: d.county || muniCounty(d.muni), muni: d.muni || '', localRate: '', ttPayer: d.ttPayer || 'split', recDeed: '', recMtg: '',
       taxes: 0, hoi: 0, hoa: 0, flood: 0,
       daysInterest: num(d.daysInterest), moTax: num(d.moTax), moIns: num(d.moIns), closeDate: '',
       hoiFirstYear: d.hoiFirstYear !== false, waiveEscrow: false,
@@ -322,6 +339,6 @@
   }
 
   const api = { calc, titleBasic, pmiRate, fhaAnnualRate, vaFundingRate, payment, solveApr, money, muniRate,
-    starterTemplate, newEstimate, feesFor, MUNIS, FICO_BANDS, FICO_LABELS, LOAN_TYPES, SECTIONS, STATE_TT, STD_LOCAL_TT, r2, num };
+    starterTemplate, newEstimate, feesFor, recFor, muniCounty, COUNTIES, MUNIS, FICO_BANDS, FICO_LABELS, LOAN_TYPES, SECTIONS, STATE_TT, STD_LOCAL_TT, r2, num };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CCW = api;
 })(typeof window !== 'undefined' ? window : globalThis);

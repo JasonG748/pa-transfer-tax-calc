@@ -259,7 +259,8 @@
         <div class="grid">
           <label class="f wide"><span>Buyer name(s)</span><input type="text" data-d="borrower" placeholder="Jordan &amp; Alex Buyer" autocomplete="off"></label>
           <label class="f wide"><span>Property address</span><input type="text" data-d="address" placeholder="123 Main Street, Philadelphia, PA" autocomplete="off"></label>
-          <label class="f wide"><span>Municipality <small>sets the local transfer tax</small></span><select data-k="muni" id="muni"></select></label>
+          <label class="f"><span>County <small>sets recording fees</small></span><select data-k="county" id="county"></select></label>
+          <label class="f"><span>Municipality <small>sets transfer tax</small></span><select data-k="muni" id="muni"></select></label>
           <label class="f wide"><span>Fee template</span><select data-k="tplId" id="tplSel"></select></label>
         </div>
       </div>
@@ -326,10 +327,12 @@
       </div>
 
       <div class="card">
-        <h3>Title &amp; Transfer Tax</h3>
+        <h3>Title, Transfer Tax &amp; Recording</h3>
         <div class="grid">
           <label class="f"><span>Who pays transfer tax</span><select data-k="ttPayer"><option value="split">Split 50 / 50</option><option value="buyer">Buyer pays all</option><option value="seller">Seller pays all</option></select></label>
           <label class="f"><span>Local rate <small>auto</small></span><div class="ig"><input data-k="localRate" data-t="auto" inputmode="decimal" autocomplete="off"><i class="r">%</i></div></label>
+          <label class="f"><span>Deed recording <small>auto</small></span><div class="ig"><i>$</i><input data-k="recDeed" data-t="auto" inputmode="decimal" autocomplete="off"></div></label>
+          <label class="f"><span>Mortgage recording <small>auto</small></span><div class="ig"><i>$</i><input data-k="recMtg" data-t="auto" inputmode="decimal" autocomplete="off"></div></label>
           <label class="chk wide"><input type="checkbox" data-k="ownersTitle">Include owner's title insurance</label>
           <label class="chk wide"><input type="checkbox" data-k="enhanced">Enhanced owner's coverage</label>
         </div>
@@ -396,8 +399,12 @@
       </div>
       <h4>Fees by loan type</h4>
       <div class="tscroll"><table class="tf" id="teFees"></table></div>
+      <h4>Recording fees by county</h4>
+      <p class="lede" style="margin-bottom:8px">What the county charges to record the deed and the mortgage. The first row covers every county you haven't listed.</p>
+      <div class="tscroll"><table class="tf" id="teRec" style="max-width:640px;min-width:420px"></table></div>
       <h4>Defaults for new estimates</h4>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))" id="teDefs">
+        <label class="f"><span>County</span><select data-td="county" id="teCounty"></select></label>
         <label class="f"><span>Municipality</span><select data-td="muni" id="teMuni"></select></label>
         <label class="f"><span>Who pays transfer tax</span><select data-td="ttPayer"><option value="split">Split 50 / 50</option><option value="buyer">Buyer pays all</option><option value="seller">Seller pays all</option></select></label>
         <label class="f"><span>Days of prepaid interest</span><input type="text" data-td="daysInterest" inputmode="numeric"></label>
@@ -463,6 +470,7 @@
   }
   const est = () => doc.scenarios[doc.active];
   const tplOf = e => templates.find(t => t.id === e.tplId) || templates[0];
+  const calcE = e => C.calc(e, tplOf(e));
 
   /* Pull template fees into an estimate, keeping hand-edited and added rows. */
   function syncFees(e) {
@@ -477,7 +485,7 @@
   }
   function applyTemplate(e, keepType) {
     const tpl = tplOf(e), d = tpl.defaults;
-    Object.assign(e, { muni: d.muni || '', localRate: '', ttPayer: d.ttPayer || 'split', daysInterest: num(d.daysInterest), moTax: num(d.moTax), moIns: num(d.moIns),
+    Object.assign(e, { county: d.county || C.muniCounty(d.muni), muni: d.muni || '', localRate: '', recDeed: '', recMtg: '', ttPayer: d.ttPayer || 'split', daysInterest: num(d.daysInterest), moTax: num(d.moTax), moIns: num(d.moIns),
       ownersTitle: d.ownersTitle !== false, enhanced: !!d.enhanced, enhancedPct: num(d.enhancedPct), hoiFirstYear: d.hoiFirstYear !== false, closeDate: '' });
     e.removed = []; e.fees = C.feesFor(tpl, e.loanType);
   }
@@ -502,6 +510,7 @@
   /* ── state → inputs ── */
   function fill() {
     const e = est();
+    $('#muni').innerHTML = muniOptions(e.county);
     $$('#inputs [data-k]').forEach(el => {
       const v = e[el.dataset.k];
       if (el.type === 'checkbox') el.checked = !!v;
@@ -512,12 +521,19 @@
     renderFees();
     recalc(true);
   }
-  function fillSelects() {
+  /* Municipality choices: the ones in the chosen county with their own local rate,
+     plus "any other" at the standard 1%. With no county chosen, list them all. */
+  function muniOptions(county) {
+    const o = m => '<option value="' + esc(m.m) + '">' + esc(m.m) + ' (' + m.r + '% local)</option>';
+    if (county) return '<option value="">' + (C.MUNIS.some(m => m.c === county) ? 'Any other municipality' : 'Any municipality') + ' in ' + esc(county) + ' County (1% local)</option>' + C.MUNIS.filter(m => m.c === county).map(o).join('');
     const groups = {};
     C.MUNIS.forEach(m => { (groups[m.c] = groups[m.c] || []).push(m); });
-    const opts = '<option value="">Standard — most PA municipalities (1% local)</option>' + Object.keys(groups).sort().map(c =>
-      '<optgroup label="' + esc(c) + ' County">' + groups[c].map(m => '<option value="' + esc(m.m) + '">' + esc(m.m) + ' (' + m.r + '% local)</option>').join('') + '</optgroup>').join('');
-    $('#muni').innerHTML = opts; $('#teMuni').innerHTML = opts;
+    return '<option value="">Standard — most PA municipalities (1% local)</option>' + Object.keys(groups).sort().map(c => '<optgroup label="' + esc(c) + ' County">' + groups[c].map(o).join('') + '</optgroup>').join('');
+  }
+  const countyOptions = first => '<option value="">' + first + '</option>' + C.COUNTIES.map(c => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('');
+  function fillSelects() {
+    $('#county').innerHTML = countyOptions('Choose a county…'); $('#teCounty').innerHTML = countyOptions('None');
+    $('#teMuni').innerHTML = muniOptions('');
     $('#fico').innerHTML = C.FICO_BANDS.map(b => '<option value="' + b + '">' + C.FICO_LABELS[b] + '</option>').join('');
     fillTplSelects();
   }
@@ -552,7 +568,7 @@
   /* ── recalculate + repaint everything derived ── */
   function recalc(skipSave) {
     const e = est();
-    R = C.calc(e);
+    R = calcE(e);
     const act = document.activeElement;
     if (act !== $('#downPct')) $('#downPct').value = +R.downPct.toFixed(3);
     if (act !== $('#downAmt')) $('#downAmt').value = fmtMoneyIn(R.down);
@@ -568,6 +584,8 @@
     miIn.placeholder = R.miAuto ? R.miAuto.toFixed(2) + ' (auto)' : 'enter rate';
     upIn.placeholder = R.upAuto + ' (auto)';
     lrIn.placeholder = C.muniRate(e.muni) + ' (auto)';
+    $('[data-k=recDeed]').placeholder = R.recording.autoDeed ? fmtMoneyIn(R.recording.autoDeed) + ' (auto)' : 'not set';
+    $('[data-k=recMtg]').placeholder = R.recording.autoMtg ? fmtMoneyIn(R.recording.autoMtg) + ' (auto)' : 'not set';
 
     let lf = 'Loan amount <b>' + money(R.loan) + '</b> &middot; LTV <b>' + pct(R.ltv, 2) + '</b>';
     if (R.upfront > 0) lf += '<br>' + esc(R.upLabel) + ' <b>' + money(R.upfront) + '</b> (' + R.upRate + '%) ' + (R.financed ? 'financed on top of the <b>' + money(R.base) + '</b> base loan' : 'paid at closing');
@@ -578,7 +596,8 @@
     $('#loanFacts').innerHTML = lf;
 
     $('#titleFacts').innerHTML = 'Transfer tax <b>' + pct(R.transfer.rate) + '</b> (1% state + ' + pct(R.transfer.local) + ' local) = <b>' + money(R.transfer.total) + '</b>; buyer pays <b>' + money(R.transfer.buyer) + '</b>' +
-      '<br>Title insurance premium <b>' + money(R.title.total) + '</b> &mdash; PA filed Sale rate' + (e.ownersTitle !== false && e.enhanced ? ' + ' + num(e.enhancedPct) + '% enhanced' : '');
+      '<br>Title insurance <b>' + money(R.title.total) + '</b> = lender\u2019s policy <b>' + money(R.title.lender) + '</b> + owner\u2019s policy <b>' + money(R.title.owner) + '</b> &mdash; PA filed Sale rate' + (e.ownersTitle !== false && e.enhanced ? ' + ' + num(e.enhancedPct) + '% enhanced' : '') +
+      '<br>Recording' + (e.county ? ' in ' + esc(e.county) + ' County' : '') + ': deed <b>' + money(R.recording.deed) + '</b> + mortgage <b>' + money(R.recording.mtg) + '</b>';
 
     $('#warns').innerHTML = R.warnings.map(w => '<div>' + esc(w) + '</div>').join('');
     $('#exampleBar').hidden = !doc.example;
@@ -598,7 +617,7 @@
   function renderTabs() {
     const n = doc.scenarios.length;
     let h = doc.scenarios.map((s, i) => '<button class="tab' + (i === doc.active && doc.view !== 'compare' ? ' on' : '') + '" data-scn="' + i + '" type="button">Option ' + LETTERS[i] +
-      (n > 1 ? ' · ' + esc(optLabel(s, i === doc.active ? R : C.calc(s))) : '') + '</button>').join('');
+      (n > 1 ? ' · ' + esc(optLabel(s, i === doc.active ? R : calcE(s))) : '') + '</button>').join('');
     if (n > 1) h += '<button class="tab' + (doc.view === 'compare' ? ' on' : '') + '" data-view="compare" type="button">Compare side by side</button>';
     h += '<span class="sp"></span>';
     if (n < 3) h += '<button class="btn sm" data-addscn type="button">+ Add an option to compare</button>';
@@ -664,7 +683,7 @@
 
   /* ── side-by-side comparison ── */
   function renderCompare() {
-    const rs = doc.scenarios.map(s => C.calc(s));
+    const rs = doc.scenarios.map(calcE);
     const low = f => { const v = rs.map(f), m = Math.min.apply(null, v); return v.filter(x => x === m).length === 1 ? v.indexOf(m) : -1; };
     const row = (label, f, cls, best) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + label + '</td>' + rs.map((r, i) => '<td' + (best === i ? ' class="best"' : '') + '>' + f(r, doc.scenarios[i]) + '</td>').join('') + '</tr>';
     const grp = t => '<tr class="grp"><td colspan="' + (rs.length + 1) + '">' + t + '</td></tr>';
@@ -707,7 +726,11 @@
       e.loanType = el.value; e.downMode = 'pct'; e.downPct = num(tplOf(e).defaults.down[el.value]); e.miManual = ''; e.upfrontManual = '';
       syncFees(e); renderFees();
     } else if (k === 'tplId') { e.tplId = el.value; applyTemplate(e); touched(); fill(); return; }
-    else if (k === 'muni') { e.muni = el.value; e.localRate = ''; $('[data-k=localRate]').value = ''; }
+    else if (k === 'county') { e.county = el.value; e.muni = ''; e.localRate = ''; e.recDeed = ''; e.recMtg = ''; $('#muni').innerHTML = muniOptions(e.county); ['localRate', 'recDeed', 'recMtg'].forEach(x => { $('[data-k=' + x + ']').value = ''; }); }
+    else if (k === 'muni') {
+      e.muni = el.value; e.localRate = ''; $('[data-k=localRate]').value = '';
+      if (!e.county && e.muni) { e.county = C.muniCounty(e.muni); $('#county').value = e.county; $('#muni').innerHTML = muniOptions(e.county); $('#muni').value = e.muni; }
+    }
     else if (k === 'closeDate') {
       e.closeDate = el.value;
       if (el.value) { const d = new Date(el.value + 'T12:00:00'); const dim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); e.daysInterest = dim - d.getDate() + 1; $('[data-k=daysInterest]').value = e.daysInterest; }
@@ -821,6 +844,16 @@
       });
     });
     $('#teFees').innerHTML = h + '</tbody>';
+    t.recording = t.recording || { '*': { deed: 0, mtg: 0 } };
+    if (!t.recording['*']) t.recording['*'] = { deed: 0, mtg: 0 };
+    const recKeys = ['*'].concat(Object.keys(t.recording).filter(k => k !== '*').sort());
+    $('#teRec').innerHTML = '<thead><tr><th>County</th><th>Deed</th><th>Mortgage</th><th></th></tr></thead><tbody>' + recKeys.map(k =>
+      '<tr data-rc="' + esc(k) + '"><td>' + (k === '*' ? '<input type="text" value="All other counties" disabled>' :
+        '<select data-rf="county" style="width:100%;border:1.5px solid var(--line);border-radius:6px;padding:6px 8px;font-size:0.86rem">' + C.COUNTIES.filter(c => c === k || !t.recording[c]).map(c => '<option' + (c === k ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>') + '</td>' +
+      '<td class="n"><input type="text" inputmode="decimal" data-rf="deed" value="' + esc(num(t.recording[k].deed) || '') + '" placeholder="0"></td>' +
+      '<td class="n"><input type="text" inputmode="decimal" data-rf="mtg" value="' + esc(num(t.recording[k].mtg) || '') + '" placeholder="0"></td>' +
+      '<td class="x">' + (k === '*' ? '' : '<button class="fx" type="button" data-rdel aria-label="Remove county">&times;</button>') + '</td></tr>').join('') +
+      '<tr><td colspan="4"><button class="btn ghost sm" type="button" data-radd>+ Add a county</button></td></tr></tbody>';
     const d = t.defaults;
     $$('#tab-tpl [data-td]').forEach(el => { if (el.type === 'checkbox') el.checked = d[el.dataset.td] !== false && !!d[el.dataset.td]; else el.value = d[el.dataset.td] == null ? '' : d[el.dataset.td]; });
     $$('#tab-tpl [data-tdd]').forEach(el => { el.value = d.down[el.dataset.tdd]; });
@@ -829,6 +862,8 @@
   $('#teSel').addEventListener('change', renderTplEditor);
   $('#tab-tpl').addEventListener('input', ev => {
     const el = ev.target, t = curTpl(), tr = el.closest('tr[data-i]');
+    const rc = el.closest('tr[data-rc]');
+    if (rc && (el.dataset.rf === 'deed' || el.dataset.rf === 'mtg')) { t.recording[rc.dataset.rc][el.dataset.rf] = parse(el.value); return; }
     if (el.id === 'teName') { t.name = el.value || 'Untitled template'; $('#teSel').selectedOptions[0].textContent = t.name; }
     else if (tr && el.dataset.f) { const f = t.fees[+tr.dataset.i]; if (el.dataset.f === 'name') f.name = el.value; else if (el.dataset.f !== 'apr') f.amt[el.dataset.f] = parse(el.value); }
     else if (el.dataset.td && el.type !== 'checkbox' && el.tagName !== 'SELECT') t.defaults[el.dataset.td] = parse(el.value);
@@ -836,12 +871,18 @@
   });
   $('#tab-tpl').addEventListener('change', ev => {
     const el = ev.target, t = curTpl(), tr = el.closest('tr[data-i]');
+    const rc = el.closest('tr[data-rc]');
+    if (rc && el.dataset.rf === 'county') { t.recording[el.value] = t.recording[rc.dataset.rc]; delete t.recording[rc.dataset.rc]; renderTplEditor(); return; }
+    if (el.dataset.td === 'muni' && el.value) { t.defaults.muni = el.value; t.defaults.county = C.muniCounty(el.value); $('#teCounty').value = t.defaults.county; return; }
+    if (el.dataset.td === 'county') { t.defaults.county = el.value; if (t.defaults.muni && C.muniCounty(t.defaults.muni) !== el.value) { t.defaults.muni = ''; $('#teMuni').value = ''; } return; }
     if (tr && el.dataset.f === 'apr') t.fees[+tr.dataset.i].apr = el.checked;
     else if (el.dataset.td && el.type === 'checkbox') t.defaults[el.dataset.td] = el.checked;
     else if (el.dataset.td && el.tagName === 'SELECT') t.defaults[el.dataset.td] = el.value;
   });
   $('#tab-tpl').addEventListener('click', ev => {
     const t = curTpl(), add = ev.target.closest('[data-tadd]'), del = ev.target.closest('[data-tdel]');
+    if (ev.target.closest('[data-radd]')) { const free = C.COUNTIES.find(c => !t.recording[c]); if (free) { t.recording[free] = { deed: 0, mtg: 0 }; renderTplEditor(); const sel = $('#teRec tr[data-rc="' + free + '"] select'); if (sel) sel.focus(); } return; }
+    if (ev.target.closest('[data-rdel]')) { delete t.recording[ev.target.closest('tr').dataset.rc]; renderTplEditor(); return; }
     if (add) { t.fees.push({ id: uid(), section: add.dataset.tadd, name: '', amt: { conv: 0, fha: 0, va: 0, usda: 0 }, apr: false }); renderTplEditor(); const rows = $$('#teFees tr[data-i]'); rows[rows.findIndex(r => +r.dataset.i === t.fees.length - 1)].querySelector('input').focus(); }
     else if (del) { t.fees.splice(+del.closest('tr').dataset.i, 1); renderTplEditor(); }
   });
@@ -865,7 +906,8 @@
         const t = { id: uid(), name: String(src.name).slice(0, 80),
           fees: src.fees.filter(f => f && secs.includes(f.section)).slice(0, 80).map(f => ({ id: uid(), section: f.section, name: String(f.name || '').slice(0, 80), apr: !!f.apr,
             amt: { conv: num(+(f.amt || {}).conv), fha: num(+(f.amt || {}).fha), va: num(+(f.amt || {}).va), usda: num(+(f.amt || {}).usda) } })),
-          defaults: { muni: C.MUNIS.some(m => m.m === src.defaults.muni) ? src.defaults.muni : '', ttPayer: ['split', 'buyer', 'seller'].includes(src.defaults.ttPayer) ? src.defaults.ttPayer : 'split',
+          recording: (() => { const out = { '*': { deed: 0, mtg: 0 } }, r = src.recording || {}; ['*'].concat(C.COUNTIES).forEach(k => { if (r[k]) out[k] = { deed: num(+r[k].deed), mtg: num(+r[k].mtg) }; }); return out; })(),
+          defaults: { county: C.COUNTIES.includes(src.defaults.county) ? src.defaults.county : '', muni: C.MUNIS.some(m => m.m === src.defaults.muni) ? src.defaults.muni : '', ttPayer: ['split', 'buyer', 'seller'].includes(src.defaults.ttPayer) ? src.defaults.ttPayer : 'split',
             daysInterest: num(+src.defaults.daysInterest), moTax: num(+src.defaults.moTax), moIns: num(+src.defaults.moIns), enhancedPct: num(+src.defaults.enhancedPct) || base.enhancedPct,
             down: { conv: num(+src.defaults.down.conv), fha: num(+src.defaults.down.fha), va: num(+src.defaults.down.va), usda: num(+src.defaults.down.usda) },
             ownersTitle: src.defaults.ownersTitle !== false, enhanced: !!src.defaults.enhanced, hoiFirstYear: src.defaults.hoiFirstYear !== false } };

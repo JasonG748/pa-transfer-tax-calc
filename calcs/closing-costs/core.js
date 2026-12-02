@@ -102,14 +102,23 @@
   /* County recorder fee schedules for a deed and a mortgage. Where a county bills
      by length, `pages` is what the base fee covers and `perPage` is each page over. */
   const REC_SCHEDULES = {
-    Philadelphia: { deed: 277.75, mtg: 247.75, asOf: 'July 1, 2025' },
-    Montgomery: { deed: 87.75, mtg: 87.75, pages: 4, perPage: 4, asOf: 'June 25, 2026' },
-    Bucks: { deed: 82.75, mtg: 82.75, pages: 4, perPage: 4, asOf: 'January 1, 2026' },
-    Chester: { deed: 94.75, mtg: 94.75, pages: 4, perPage: 4, asOf: 'December 1, 2025' },
-    Delaware: { deed: 117.25, mtg: 115.25, pages: 4, perPage: 4, asOf: 'December 1, 2025' },
-    Allegheny: { deed: 200, mtg: 200, asOf: 'January 1, 2026' },
+    Philadelphia: { deed: 278.75, mtg: 248.75, eff: '',
+      src: 'https://www.phila.gov/departments/department-of-records/document-recording-and-service-fees/' },
+    Montgomery: { deed: 87.75, mtg: 87.75, pages: 4, perPage: 4, eff: 'June 25, 2026',
+      src: 'https://www.montgomerycountypa.gov/departments/recorder-deeds/recording-fee-schedule' },
+    Bucks: { deed: 82.75, mtg: 82.75, pages: 4, perPage: 4, eff: 'January 1, 2026',
+      src: 'https://www.buckscounty.gov/DocumentCenter/View/9921/Recorder-of-Deeds-Fee-Schedule-2026' },
+    Chester: { deed: 94.75, mtg: 94.75, pages: 4, perPage: 4, eff: 'December 1, 2025',
+      src: 'https://www.chesco.org/428/Fee-Schedule' },
+    Delaware: { deed: 117.25, mtg: 115.25, pages: 4, perPage: 4, eff: 'December 1, 2025',
+      src: 'https://www.delcopa.gov/recorder-deeds' },
+    Allegheny: { deed: 200, mtg: 200, eff: 'January 1, 2026',
+      src: 'https://www.alleghenycounty.us/Services/Property-Assessments-and-Real-Estate/Recording-Documents/Fee-Schedule' },
   };
+  /* The date every schedule above was last read from its official source. */
+  const REC_CHECKED = 'December 2, 2026';
   const DEED_PAGES = 4, MTG_PAGES = 18;
+  const ENHANCED_PCT = 10;          // PA rate manual 5.9: Homeowner's policy = Sale rate + 10%
 
   /* Recording fees for a county: a row in the fee template wins, then the built-in
      county schedule, then the template's "all other counties" row. */
@@ -118,7 +127,7 @@
     if (own) return { deed: num(own.deed), mtg: num(own.mtg), source: 'template' };
     if (sch) {
       const extra = p => sch.perPage ? Math.max(0, Math.round(num(p)) - sch.pages) * sch.perPage : 0;
-      return { deed: r2(sch.deed + extra(deedPages)), mtg: r2(sch.mtg + extra(mtgPages)), source: 'schedule', asOf: sch.asOf, byPage: !!sch.perPage };
+      return { deed: r2(sch.deed + extra(deedPages)), mtg: r2(sch.mtg + extra(mtgPages)), source: 'schedule', asOf: sch.eff, checked: REC_CHECKED, byPage: !!sch.perPage };
     }
     const r = t['*'] || {};
     return { deed: num(r.deed), mtg: num(r.mtg), source: 'other' };
@@ -214,7 +223,7 @@
     /* Title insurance — premium follows the larger of price and loan; shown the
        way a Loan Estimate splits it (lender's at full rate, owner's the remainder). */
     const owners = e.ownersTitle !== false;
-    const enh = owners && e.enhanced ? 1 + num(e.enhancedPct == null ? 20 : e.enhancedPct) / 100 : 1;
+    const enh = owners && e.enhanced ? 1 + ENHANCED_PCT / 100 : 1;
     const tLender = titleBasic(loan);
     const tTotal = owners ? Math.max(r2(titleBasic(price) * enh), tLender) : tLender;
     const tOwner = r2(tTotal - tLender);
@@ -308,7 +317,7 @@
       upfront, upRate, upAuto, upLabel, financed, loan, pi, mi, miRate, miAuto, miNote,
       title: { lender: tLender, owner: tOwner, total: tTotal },
       transfer: { local, rate: ttRate, total: ttTotal, buyer: ttBuyer },
-      recording: { deed: recDeed, mtg: recMtg, autoDeed: recAuto.deed, autoMtg: recAuto.mtg, source: recAuto.source, asOf: recAuto.asOf, byPage: !!recAuto.byPage, deedPages, mtgPages },
+      recording: { deed: recDeed, mtg: recMtg, autoDeed: recAuto.deed, autoMtg: recAuto.mtg, source: recAuto.source, asOf: recAuto.asOf, checked: recAuto.checked, byPage: !!recAuto.byPage, deedPages, mtgPages },
       sections: S, secTotals, closing, prepaid, reserves, prepaidTotal, reserveTotal, prepaidsTotal,
       credits, creditsTotal, funds, taxMo, hoiMo, floodMo, hoa, monthly, apr, financeCharge, warnings: W,
     };
@@ -337,7 +346,7 @@
       defaults: {
         county: 'Philadelphia', muni: 'Philadelphia', ttPayer: 'split', daysInterest: 15, moTax: 13, moIns: 3, deedPages: DEED_PAGES, mtgPages: MTG_PAGES,
         down: { conv: 20, fha: 3.5, va: 0, usda: 0 },
-        ownersTitle: true, enhanced: false, enhancedPct: 20, hoiFirstYear: true,
+        ownersTitle: true, enhanced: false, hoiFirstYear: true,
       },
     };
   }
@@ -357,12 +366,12 @@
       daysInterest: num(d.daysInterest), moTax: num(d.moTax), moIns: num(d.moIns), closeDate: '',
       hoiFirstYear: d.hoiFirstYear !== false, waiveEscrow: false,
       sellerCredit: 0, lenderCredit: 0, earnest: 0, grant: 0, grantName: '',
-      ownersTitle: d.ownersTitle !== false, enhanced: !!d.enhanced, enhancedPct: num(d.enhancedPct == null ? 20 : d.enhancedPct),
+      ownersTitle: d.ownersTitle !== false, enhanced: !!d.enhanced,
       fees: feesFor(tpl, t),
     };
   }
 
   const api = { calc, titleBasic, pmiRate, fhaAnnualRate, vaFundingRate, payment, solveApr, money, muniRate,
-    starterTemplate, newEstimate, feesFor, recFor, muniCounty, COUNTIES, REC_SCHEDULES, DEED_PAGES, MTG_PAGES, MUNIS, FICO_BANDS, FICO_LABELS, LOAN_TYPES, SECTIONS, STATE_TT, STD_LOCAL_TT, r2, num };
+    starterTemplate, newEstimate, feesFor, recFor, muniCounty, COUNTIES, REC_SCHEDULES, REC_CHECKED, ENHANCED_PCT, DEED_PAGES, MTG_PAGES, MUNIS, FICO_BANDS, FICO_LABELS, LOAN_TYPES, SECTIONS, STATE_TT, STD_LOCAL_TT, r2, num };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CCW = api;
 })(typeof window !== 'undefined' ? window : globalThis);

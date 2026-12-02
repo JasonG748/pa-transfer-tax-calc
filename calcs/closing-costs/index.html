@@ -112,18 +112,18 @@
   .sheet { background:var(--white); border-radius:var(--radius); box-shadow:var(--shadow); padding:26px 28px 22px; font-size:13px; line-height:1.35; color:#111; }
   /* Rate palette for the printed estimate: red accent, charcoal, cream. No logo. */
   .sheet[data-theme=rate] { --kelly:#CF3338; --kelly-dark:#24272A; --kelly-light:#F6F5F3; --black:#24272A; --silver-light:#F6F5F3; --line:#E0DDD6; --silver-dark:#6F6B64; --white:#FFFEFB; color:#24272A; }
-  .sheet .reg { font-size:1em; font-weight:600; text-align:center; text-wrap:balance; color:#111; padding-bottom:0.769em; margin-bottom:1.077em; border-bottom:1px solid var(--line); }
-  .sh-head { display:flex; justify-content:space-between; gap:1.538em; align-items:flex-start; }
+  .sheet .reg { font-size:1em; font-weight:400; text-align:center; text-wrap:balance; color:#4a4a4a; margin-bottom:0.7em; }
+  .sh-head { display:flex; justify-content:space-between; gap:1.538em; align-items:flex-end; padding-bottom:0.6em; border-bottom:1.5px solid var(--kelly); }
   .sh-kicker { font-size:0.74em; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--kelly); }
-  .sh-head h2 { font-size:1.7em; font-weight:800; letter-spacing:-0.02em; line-height:1.1; margin:0.154em 0 0.615em; }
-  .sh-meta { display:grid; grid-template-columns:auto 1fr; gap:1px 0.923em; font-size:0.95em; }
-  .sh-meta dt { color:var(--silver-dark); font-weight:500; }
-  .sh-meta dd { font-weight:600; }
-  .sh-by { text-align:right; font-size:0.92em; line-height:1.4; flex-shrink:0; max-width:46%; }
-  .sh-by strong { font-size:1.12em; display:block; }
+  .sh-head h2 { font-size:1.5em; font-weight:800; letter-spacing:-0.02em; line-height:1.1; margin:0.1em 0 0.35em; }
+  .sh-meta { display:flex; flex-wrap:wrap; gap:0.1em 1.4em; font-size:0.95em; }
+  .sh-meta span { color:var(--silver-dark); font-weight:500; }
+  .sh-meta b { font-weight:600; color:inherit; }
+  .sh-by { text-align:right; font-size:0.9em; line-height:1.35; flex-shrink:0; max-width:52%; }
+  .sh-by strong { font-size:1.1em; }
   .sh-by .muted { color:var(--silver-dark); }
   .sh-by.empty { border:1.5px dashed var(--silver); border-radius:0.615em; padding:0.615em 0.923em; color:var(--silver-dark); text-align:center; background:transparent; font-size:0.9em; }
-  .sh-loan { display:grid; grid-template-columns:1fr 1fr; gap:0 2em; margin:1.077em 0 0.308em; padding:0.769em 1.077em; background:var(--silver-light); border-radius:0.615em; }
+  .sh-loan { display:grid; grid-template-columns:1fr 1fr; gap:0 2em; margin:0.8em 0 0.2em; padding:0.5em 1.077em; background:var(--silver-light); border-radius:0.615em; }
   .kv { display:flex; justify-content:space-between; gap:0.769em; padding:0.192em 0; }
   .kv span:first-child { color:#333; }
   .kv span:last-child { font-weight:600; font-variant-numeric:tabular-nums; text-align:right; }
@@ -213,7 +213,7 @@
   .sheet.pfit { position:absolute; left:-9999px; top:0; width:735px; padding:0; box-shadow:none; border-radius:0; }
   .sheet.pfit .reg { font-size:12pt; }
   .sheet.pfit .sh-loan, .sheet.pfit .two, .sheet.pfit .sums { grid-template-columns:1fr 1fr; }
-  .sheet.pfit .sh-head { flex-direction:row; } .sheet.pfit .sh-by { text-align:right; max-width:46%; }
+  .sheet.pfit .sh-head { flex-direction:row; } .sheet.pfit .sh-by { text-align:right; max-width:52%; }
   .sheet.pfit .sign { margin-top:2.4em; } .sheet.pfit .no-print { display:none; }
 
   @page { size:letter; margin:0.42in; }
@@ -225,7 +225,7 @@
     .output { position:static; max-height:none; overflow:visible; border-radius:0; }
     .sheet { box-shadow:none; border-radius:0; padding:0; font-size:var(--pf, 9.4pt); background:#fff; }
     .sheet .reg { font-size:12pt; }
-    .sh-loan, .two, .sums { grid-template-columns:1fr 1fr; } .sh-head { flex-direction:row; } .sh-by { text-align:right; max-width:46%; }
+    .sh-loan, .two, .sums { grid-template-columns:1fr 1fr; } .sh-head { flex-direction:row; } .sh-by { text-align:right; max-width:52%; }
     .sign { margin-top:2.4em; }
     #sheet { display:block !important; } #compare { display:none !important; }
     body[data-print=compare] #sheet { display:none !important; } body[data-print=compare] #compare { display:block !important; }
@@ -403,7 +403,6 @@
         <label class="f"><span>Days of prepaid interest</span><input type="text" data-td="daysInterest" inputmode="numeric"></label>
         <label class="f"><span>Months of taxes in escrow</span><input type="text" data-td="moTax" inputmode="numeric"></label>
         <label class="f"><span>Months of insurance in escrow</span><input type="text" data-td="moIns" inputmode="numeric"></label>
-        <label class="f"><span>Enhanced title surcharge %</span><input type="text" data-td="enhancedPct" inputmode="decimal"></label>
         <label class="f"><span>Deed pages <small>typical</small></span><input type="text" data-td="deedPages" inputmode="numeric"></label>
         <label class="f"><span>Mortgage pages <small>typical</small></span><input type="text" data-td="mtgPages" inputmode="numeric"></label>
         <label class="f"><span>Default down % &mdash; Conv</span><input type="text" data-tdd="conv" inputmode="decimal"></label>
@@ -487,7 +486,7 @@
   function applyTemplate(e, keepType) {
     const tpl = tplOf(e), d = tpl.defaults;
     Object.assign(e, { county: d.county || C.muniCounty(d.muni), muni: d.muni || '', localRate: '', recDeed: '', recMtg: '', deedPages: num(d.deedPages) || C.DEED_PAGES, mtgPages: num(d.mtgPages) || C.MTG_PAGES, ttPayer: d.ttPayer || 'split', daysInterest: num(d.daysInterest), moTax: num(d.moTax), moIns: num(d.moIns),
-      ownersTitle: d.ownersTitle !== false, enhanced: !!d.enhanced, enhancedPct: num(d.enhancedPct), hoiFirstYear: d.hoiFirstYear !== false, closeDate: '' });
+      ownersTitle: d.ownersTitle !== false, enhanced: !!d.enhanced, hoiFirstYear: d.hoiFirstYear !== false, closeDate: '' });
     e.removed = []; e.fees = C.feesFor(tpl, e.loanType);
   }
 
@@ -599,9 +598,9 @@
     $('#loanFacts').innerHTML = lf;
 
     $('#titleFacts').innerHTML = 'Transfer tax <b>' + pct(R.transfer.rate) + '</b> (1% state + ' + pct(R.transfer.local) + ' local) = <b>' + money(R.transfer.total) + '</b>; buyer pays <b>' + money(R.transfer.buyer) + '</b>' +
-      '<br>Title insurance <b>' + money(R.title.total) + '</b> = lender\u2019s policy <b>' + money(R.title.lender) + '</b> + owner\u2019s policy <b>' + money(R.title.owner) + '</b> &mdash; PA filed Sale rate' + (e.ownersTitle !== false && e.enhanced ? ' + ' + num(e.enhancedPct) + '% enhanced' : '') +
+      '<br>Title insurance <b>' + money(R.title.total) + '</b> = lender\u2019s policy <b>' + money(R.title.lender) + '</b> + owner\u2019s policy <b>' + money(R.title.owner) + '</b> &mdash; PA filed Sale rate' + (e.ownersTitle !== false && e.enhanced ? ' + ' + C.ENHANCED_PCT + '% enhanced (with an Expanded Coverage loan policy, endorsements are a flat $400)' : '') +
       '<br>Recording' + (e.county ? ' in ' + esc(e.county) + ' County' : '') + ': deed <b>' + money(R.recording.deed) + '</b> + mortgage <b>' + money(R.recording.mtg) + '</b>' +
-      (R.recording.source === 'schedule' ? ' &mdash; county schedule effective ' + esc(R.recording.asOf) + (R.recording.byPage ? ', ' + R.recording.deedPages + '-page deed and ' + R.recording.mtgPages + '-page mortgage' : ', flat fees') :
+      (R.recording.source === 'schedule' ? ' &mdash; ' + (R.recording.asOf ? 'county schedule effective ' + esc(R.recording.asOf) : 'county fee page') + (R.recording.byPage ? ', ' + R.recording.deedPages + '-page deed and ' + R.recording.mtgPages + '-page mortgage' : ', flat fees') + '; checked ' + esc(R.recording.checked) :
         R.recording.source === 'template' ? ' &mdash; from your fee template' : '');
     $('#pgDeedF').hidden = $('#pgMtgF').hidden = !(R.recording.source === 'schedule' && R.recording.byPage);
 
@@ -644,14 +643,13 @@
   }
   function headHtml(sub) {
     const p = preparer(), has = p.name || p.company;
-    const by = has ? '<div class="sh-by">' + (p.name ? '<strong>' + esc(p.name) + '</strong>' : '') +
-      (p.title ? '<div>' + esc(p.title) + '</div>' : '') + (p.nmls ? '<div>NMLS ID ' + esc(p.nmls) + '</div>' : '') +
-      (p.company ? '<div>' + esc(p.company) + (p.companyNmls ? ' &middot; NMLS ID ' + esc(p.companyNmls) : '') + '</div>' : '') +
-      (p.address ? '<div class="muted">' + esc(p.address) + '</div>' : '') +
-      ([p.phone, p.email].filter(Boolean).length ? '<div class="muted">' + [p.phone, p.email].filter(Boolean).map(esc).join(' &middot; ') + '</div>' : '') + '</div>'
+    const dot = ' &middot; ';
+    const by = has ? '<div class="sh-by"><div>' + (p.name ? '<strong>' + esc(p.name) + '</strong>' : '') + (p.title ? (p.name ? ', ' : '') + esc(p.title) : '') + (p.nmls ? dot + 'NMLS ID ' + esc(p.nmls) : '') + '</div>' +
+      (p.company ? '<div>' + esc(p.company) + (p.companyNmls ? dot + 'NMLS ID ' + esc(p.companyNmls) : '') + '</div>' : '') +
+      ([p.address, p.phone, p.email].filter(Boolean).length ? '<div class="muted">' + [p.address, p.phone, p.email].filter(Boolean).map(esc).join(dot) + '</div>' : '') + '</div>'
       : '<div class="sh-by empty no-print">Your name and contact info print here.<br>Add them under <b>Account</b>.</div>';
     return '<p class="reg">' + REG + '</p><div class="sh-head"><div><div class="sh-kicker">' + esc(sub) + '</div><h2>Financing Breakdown</h2>' +
-      '<dl class="sh-meta"><dt>Prepared for</dt><dd>' + (esc(doc.borrower) || '&mdash;') + '</dd><dt>Property</dt><dd>' + (esc(doc.address) || '&mdash;') + '</dd><dt>Prepared</dt><dd>' + today() + '</dd></dl></div>' + by + '</div>';
+      '<div class="sh-meta"><div><span>Prepared for</span> <b>' + (esc(doc.borrower) || '&mdash;') + '</b></div><div><span>Property</span> <b>' + (esc(doc.address) || '&mdash;') + '</b></div><div><span>Prepared</span> <b>' + today() + '</b></div></div></div>' + by + '</div>';
   }
   function footHtml() {
     const p = preparer();
@@ -924,7 +922,7 @@
             amt: { conv: num(+(f.amt || {}).conv), fha: num(+(f.amt || {}).fha), va: num(+(f.amt || {}).va), usda: num(+(f.amt || {}).usda) } })),
           recording: (() => { const out = { '*': { deed: 0, mtg: 0 } }, r = src.recording || {}; ['*'].concat(C.COUNTIES).forEach(k => { if (r[k]) out[k] = { deed: num(+r[k].deed), mtg: num(+r[k].mtg) }; }); return out; })(),
           defaults: { county: C.COUNTIES.includes(src.defaults.county) ? src.defaults.county : '', muni: C.MUNIS.some(m => m.m === src.defaults.muni) ? src.defaults.muni : '', ttPayer: ['split', 'buyer', 'seller'].includes(src.defaults.ttPayer) ? src.defaults.ttPayer : 'split',
-            daysInterest: num(+src.defaults.daysInterest), moTax: num(+src.defaults.moTax), moIns: num(+src.defaults.moIns), deedPages: num(+src.defaults.deedPages) || C.DEED_PAGES, mtgPages: num(+src.defaults.mtgPages) || C.MTG_PAGES, enhancedPct: num(+src.defaults.enhancedPct) || base.enhancedPct,
+            daysInterest: num(+src.defaults.daysInterest), moTax: num(+src.defaults.moTax), moIns: num(+src.defaults.moIns), deedPages: num(+src.defaults.deedPages) || C.DEED_PAGES, mtgPages: num(+src.defaults.mtgPages) || C.MTG_PAGES,
             down: { conv: num(+src.defaults.down.conv), fha: num(+src.defaults.down.fha), va: num(+src.defaults.down.va), usda: num(+src.defaults.down.usda) },
             ownersTitle: src.defaults.ownersTitle !== false, enhanced: !!src.defaults.enhanced, hoiFirstYear: src.defaults.hoiFirstYear !== false } };
         templates.push(t); fillTplSelects(); $('#teSel').value = t.id; renderTplEditor(); toast('Imported “' + t.name + '”');

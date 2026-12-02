@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Closing Cost Worksheet</title>
-<meta name="description" content="Build an itemized Pennsylvania closing cost worksheet — title insurance, transfer tax and mortgage insurance figured automatically, your own fee templates, side-by-side loan options, and a clean PDF.">
+<title>Financing Breakdown</title>
+<meta name="description" content="Build an itemized Pennsylvania Financing Breakdown — title insurance, transfer tax and mortgage insurance figured automatically, your own fee templates, side-by-side loan options, and a clean PDF.">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -235,7 +235,7 @@
 </head>
 <body>
 <header class="site">
-  <h1>Closing Cost <span>Worksheet</span></h1>
+  <h1>Financing <span>Breakdown</span></h1>
   <p>Pennsylvania &middot; Purchase</p>
 </header>
 
@@ -639,7 +639,7 @@
       (p.address ? '<div class="muted">' + esc(p.address) + '</div>' : '') +
       ([p.phone, p.email].filter(Boolean).length ? '<div class="muted">' + [p.phone, p.email].filter(Boolean).map(esc).join(' &middot; ') + '</div>' : '') + '</div>'
       : '<div class="sh-by empty no-print">Your name and contact info print here.<br>Add them under <b>Account</b>.</div>';
-    return '<p class="reg">' + REG + '</p><div class="sh-head"><div><div class="sh-kicker">' + esc(sub) + '</div><h2>Itemized Estimate of Transaction</h2>' +
+    return '<p class="reg">' + REG + '</p><div class="sh-head"><div><div class="sh-kicker">' + esc(sub) + '</div><h2>Financing Breakdown</h2>' +
       '<dl class="sh-meta"><dt>Prepared for</dt><dd>' + (esc(doc.borrower) || '&mdash;') + '</dd><dt>Property</dt><dd>' + (esc(doc.address) || '&mdash;') + '</dd><dt>Prepared</dt><dd>' + today() + '</dd></dl></div>' + by + '</div>';
   }
   function footHtml() {
@@ -649,7 +649,7 @@
   }
   function renderSheet() {
     const e = est(), r = R, n = doc.scenarios.length;
-    const sub = 'Closing Cost Worksheet' + (n > 1 ? ' — Option ' + LETTERS[doc.active] : '');
+    const sub = 'Itemized Estimate of Transaction' + (n > 1 ? ' — Option ' + LETTERS[doc.active] : '');
     let h = headHtml(sub);
     h += '<div class="sh-loan"><div>' +
       kv('Loan type', esc(r.typeLabel) + ' &middot; fixed rate') + kv('Loan term', r.termY + ' years') +
@@ -775,7 +775,7 @@
   function prepPrint() {
     const cmp = doc.view === 'compare' && doc.scenarios.length > 1, src = $(cmp ? '#compare' : '#sheet');
     document.body.dataset.print = cmp ? 'compare' : 'sheet';
-    document.title = (doc.borrower ? doc.borrower + ' — ' : '') + (cmp ? 'Loan Options' : 'Closing Cost Worksheet');
+    document.title = (doc.borrower ? doc.borrower + ' — ' : '') + (cmp ? 'Loan Options' : 'Financing Breakdown');
     const c = src.cloneNode(true); c.removeAttribute('id'); c.hidden = false; c.classList.add('pfit');
     document.body.appendChild(c);
     let pt = 9.4;

@@ -99,11 +99,29 @@
   const muniCounty = name => { const m = MUNIS.find(x => x.m === name); return m ? m.c : ''; };
   const COUNTIES = ['Adams','Allegheny','Armstrong','Beaver','Bedford','Berks','Blair','Bradford','Bucks','Butler','Cambria','Cameron','Carbon','Centre','Chester','Clarion','Clearfield','Clinton','Columbia','Crawford','Cumberland','Dauphin','Delaware','Elk','Erie','Fayette','Forest','Franklin','Fulton','Greene','Huntingdon','Indiana','Jefferson','Juniata','Lackawanna','Lancaster','Lawrence','Lebanon','Lehigh','Luzerne','Lycoming','McKean','Mercer','Mifflin','Monroe','Montgomery','Montour','Northampton','Northumberland','Perry','Philadelphia','Pike','Potter','Schuylkill','Snyder','Somerset','Sullivan','Susquehanna','Tioga','Union','Venango','Warren','Washington','Wayne','Westmoreland','Wyoming','York'];
 
-  /* County recording fees come from the fee template: a row per county, plus
-     '*' for every county without its own row. */
-  function recFor(tpl, county) {
-    const t = (tpl && tpl.recording) || {}, r = (county && t[county]) || t['*'] || {};
-    return { deed: num(r.deed), mtg: num(r.mtg), listed: !!(county && t[county]) };
+  /* County recorder fee schedules for a deed and a mortgage. Where a county bills
+     by length, `pages` is what the base fee covers and `perPage` is each page over. */
+  const REC_SCHEDULES = {
+    Philadelphia: { deed: 277.75, mtg: 247.75, asOf: 'July 1, 2025' },
+    Montgomery: { deed: 87.75, mtg: 87.75, pages: 4, perPage: 4, asOf: 'June 25, 2026' },
+    Bucks: { deed: 82.75, mtg: 82.75, pages: 4, perPage: 4, asOf: 'January 1, 2026' },
+    Chester: { deed: 94.75, mtg: 94.75, pages: 4, perPage: 4, asOf: 'December 1, 2025' },
+    Delaware: { deed: 117.25, mtg: 115.25, pages: 4, perPage: 4, asOf: 'December 1, 2025' },
+    Allegheny: { deed: 200, mtg: 200, asOf: 'January 1, 2026' },
+  };
+  const DEED_PAGES = 4, MTG_PAGES = 18;
+
+  /* Recording fees for a county: a row in the fee template wins, then the built-in
+     county schedule, then the template's "all other counties" row. */
+  function recFor(tpl, county, deedPages, mtgPages) {
+    const t = (tpl && tpl.recording) || {}, own = county && t[county], sch = county && REC_SCHEDULES[county];
+    if (own) return { deed: num(own.deed), mtg: num(own.mtg), source: 'template' };
+    if (sch) {
+      const extra = p => sch.perPage ? Math.max(0, Math.round(num(p)) - sch.pages) * sch.perPage : 0;
+      return { deed: r2(sch.deed + extra(deedPages)), mtg: r2(sch.mtg + extra(mtgPages)), source: 'schedule', asOf: sch.asOf, byPage: !!sch.perPage };
+    }
+    const r = t['*'] || {};
+    return { deed: num(r.deed), mtg: num(r.mtg), source: 'other' };
   }
 
   /* ── Loan math ── */
@@ -222,7 +240,10 @@
     if (upfront > 0 && !financed) S.lender.push({ name: upLabel + ' (' + upRate + '%)', amt: upfront, auto: true });
     if (tLender > 0) S.title.push({ name: "Lender's Title Insurance", amt: tLender, auto: true });
     if (tOwner > 0) S.title.push({ name: "Owner's Title Insurance" + (enh > 1 ? ' (Enhanced)' : ''), amt: tOwner, auto: true });
-    const recAuto = recFor(tpl, e.county);
+    const td = (tpl && tpl.defaults) || {};
+    const deedPages = e.deedPages != null && e.deedPages !== '' ? num(e.deedPages) : num(td.deedPages) || DEED_PAGES;
+    const mtgPages = e.mtgPages != null && e.mtgPages !== '' ? num(e.mtgPages) : num(td.mtgPages) || MTG_PAGES;
+    const recAuto = recFor(tpl, e.county, deedPages, mtgPages);
     const recDeed = r2(e.recDeed != null && e.recDeed !== '' ? num(e.recDeed) : recAuto.deed);
     const recMtg = r2(e.recMtg != null && e.recMtg !== '' ? num(e.recMtg) : recAuto.mtg);
     if (recDeed > 0) S.gov.push({ name: 'Recording Fee — Deed', amt: recDeed, auto: true });
@@ -265,6 +286,8 @@
     const credits = [];
     if (sellerCredit > 0) credits.push({ name: 'Seller Credit', amt: sellerCredit });
     if (lenderCredit > 0) credits.push({ name: 'Lender Credit', amt: lenderCredit });
+    const grant = r2(num(e.grant));
+    if (grant > 0) credits.push({ name: String(e.grantName || '').trim().slice(0, 60) || 'Grant', amt: grant });
     if (earnest > 0) credits.push({ name: 'Earnest Money Deposit', amt: earnest });
     const creditsTotal = r2(credits.reduce((s, x) => s + x.amt, 0));
     const funds = r2(down + closing + prepaidsTotal - creditsTotal);
@@ -285,7 +308,7 @@
       upfront, upRate, upAuto, upLabel, financed, loan, pi, mi, miRate, miAuto, miNote,
       title: { lender: tLender, owner: tOwner, total: tTotal },
       transfer: { local, rate: ttRate, total: ttTotal, buyer: ttBuyer },
-      recording: { deed: recDeed, mtg: recMtg, autoDeed: recAuto.deed, autoMtg: recAuto.mtg },
+      recording: { deed: recDeed, mtg: recMtg, autoDeed: recAuto.deed, autoMtg: recAuto.mtg, source: recAuto.source, asOf: recAuto.asOf, byPage: !!recAuto.byPage, deedPages, mtgPages },
       sections: S, secTotals, closing, prepaid, reserves, prepaidTotal, reserveTotal, prepaidsTotal,
       credits, creditsTotal, funds, taxMo, hoiMo, floodMo, hoa, monthly, apr, financeCharge, warnings: W,
     };
@@ -310,9 +333,9 @@
         { id: 'f9', section: 'title', name: 'Title Endorsements 100, 300, 900', amt: A(300), apr: false },
         { id: 'f10', section: 'title', name: 'Wire Fee', amt: A(25), apr: false },
       ],
-      recording: { '*': { deed: 0, mtg: 0 }, Philadelphia: { deed: 256.75, mtg: 268.75 } },
+      recording: { '*': { deed: 0, mtg: 0 } },
       defaults: {
-        county: 'Philadelphia', muni: 'Philadelphia', ttPayer: 'split', daysInterest: 15, moTax: 13, moIns: 3,
+        county: 'Philadelphia', muni: 'Philadelphia', ttPayer: 'split', daysInterest: 15, moTax: 13, moIns: 3, deedPages: DEED_PAGES, mtgPages: MTG_PAGES,
         down: { conv: 20, fha: 3.5, va: 0, usda: 0 },
         ownersTitle: true, enhanced: false, enhancedPct: 20, hoiFirstYear: true,
       },
@@ -329,16 +352,17 @@
       label: '', tplId: tpl.id, loanType: t, fico: '760', price: 0, downMode: 'pct', downPct: num(d.down[t]), downAmt: 0,
       rate: 0, term: 30, points: 0, miManual: '', upfrontManual: '', financeUpfront: true, vaUse: 'first',
       county: d.county || muniCounty(d.muni), muni: d.muni || '', localRate: '', ttPayer: d.ttPayer || 'split', recDeed: '', recMtg: '',
+      deedPages: num(d.deedPages) || DEED_PAGES, mtgPages: num(d.mtgPages) || MTG_PAGES,
       taxes: 0, hoi: 0, hoa: 0, flood: 0,
       daysInterest: num(d.daysInterest), moTax: num(d.moTax), moIns: num(d.moIns), closeDate: '',
       hoiFirstYear: d.hoiFirstYear !== false, waiveEscrow: false,
-      sellerCredit: 0, lenderCredit: 0, earnest: 0,
+      sellerCredit: 0, lenderCredit: 0, earnest: 0, grant: 0, grantName: '',
       ownersTitle: d.ownersTitle !== false, enhanced: !!d.enhanced, enhancedPct: num(d.enhancedPct == null ? 20 : d.enhancedPct),
       fees: feesFor(tpl, t),
     };
   }
 
   const api = { calc, titleBasic, pmiRate, fhaAnnualRate, vaFundingRate, payment, solveApr, money, muniRate,
-    starterTemplate, newEstimate, feesFor, recFor, muniCounty, COUNTIES, MUNIS, FICO_BANDS, FICO_LABELS, LOAN_TYPES, SECTIONS, STATE_TT, STD_LOCAL_TT, r2, num };
+    starterTemplate, newEstimate, feesFor, recFor, muniCounty, COUNTIES, REC_SCHEDULES, DEED_PAGES, MTG_PAGES, MUNIS, FICO_BANDS, FICO_LABELS, LOAN_TYPES, SECTIONS, STATE_TT, STD_LOCAL_TT, r2, num };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CCW = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -326,6 +326,8 @@
           <label class="f"><span>Seller credit</span><div class="ig"><i>$</i><input data-k="sellerCredit" data-t="money" inputmode="decimal" autocomplete="off"></div></label>
           <label class="f"><span>Lender credit</span><div class="ig"><i>$</i><input data-k="lenderCredit" data-t="money" inputmode="decimal" autocomplete="off"></div></label>
           <label class="f"><span>Earnest money deposit</span><div class="ig"><i>$</i><input data-k="earnest" data-t="money" inputmode="decimal" autocomplete="off"></div></label>
+          <label class="f"><span>Grant</span><div class="ig"><i>$</i><input data-k="grant" data-t="money" inputmode="decimal" autocomplete="off"></div></label>
+          <label class="f"><span>Grant name <small>optional</small></span><input type="text" data-k="grantName" placeholder="Grant" maxlength="60" autocomplete="off"></label>
         </div>
       </div>
 
@@ -336,6 +338,8 @@
           <label class="f"><span>Local rate <small>auto</small></span><div class="ig"><input data-k="localRate" data-t="auto" inputmode="decimal" autocomplete="off"><i class="r">%</i></div></label>
           <label class="f"><span>Deed recording <small>auto</small></span><div class="ig"><i>$</i><input data-k="recDeed" data-t="auto" inputmode="decimal" autocomplete="off"></div></label>
           <label class="f"><span>Mortgage recording <small>auto</small></span><div class="ig"><i>$</i><input data-k="recMtg" data-t="auto" inputmode="decimal" autocomplete="off"></div></label>
+          <label class="f" id="pgDeedF"><span>Deed pages</span><div class="ig"><input data-k="deedPages" data-t="num" inputmode="numeric" autocomplete="off"></div></label>
+          <label class="f" id="pgMtgF"><span>Mortgage pages</span><div class="ig"><input data-k="mtgPages" data-t="num" inputmode="numeric" autocomplete="off"></div></label>
           <label class="chk wide"><input type="checkbox" data-k="ownersTitle">Include owner's title insurance</label>
           <label class="chk wide"><input type="checkbox" data-k="enhanced">Enhanced owner's coverage</label>
         </div>
@@ -389,7 +393,7 @@
       <h4>Fees by loan type</h4>
       <div class="tscroll"><table class="tf" id="teFees"></table></div>
       <h4>Recording fees by county</h4>
-      <p class="lede" style="margin-bottom:8px">What the county charges to record the deed and the mortgage. The first row covers every county you haven't listed.</p>
+      <p class="lede" style="margin-bottom:8px">Philadelphia, Montgomery, Bucks, Chester, Delaware and Allegheny are built in from each county's current fee schedule. Add a county here only to use your own amounts for it, or to cover a county that isn't built in. The first row is used for any county with no amounts at all.</p>
       <div class="tscroll"><table class="tf" id="teRec" style="max-width:640px;min-width:420px"></table></div>
       <h4>Defaults for new estimates</h4>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))" id="teDefs">
@@ -400,6 +404,8 @@
         <label class="f"><span>Months of taxes in escrow</span><input type="text" data-td="moTax" inputmode="numeric"></label>
         <label class="f"><span>Months of insurance in escrow</span><input type="text" data-td="moIns" inputmode="numeric"></label>
         <label class="f"><span>Enhanced title surcharge %</span><input type="text" data-td="enhancedPct" inputmode="decimal"></label>
+        <label class="f"><span>Deed pages <small>typical</small></span><input type="text" data-td="deedPages" inputmode="numeric"></label>
+        <label class="f"><span>Mortgage pages <small>typical</small></span><input type="text" data-td="mtgPages" inputmode="numeric"></label>
         <label class="f"><span>Default down % &mdash; Conv</span><input type="text" data-tdd="conv" inputmode="decimal"></label>
         <label class="f"><span>Default down % &mdash; FHA</span><input type="text" data-tdd="fha" inputmode="decimal"></label>
         <label class="f"><span>Default down % &mdash; VA</span><input type="text" data-tdd="va" inputmode="decimal"></label>
@@ -480,7 +486,7 @@
   }
   function applyTemplate(e, keepType) {
     const tpl = tplOf(e), d = tpl.defaults;
-    Object.assign(e, { county: d.county || C.muniCounty(d.muni), muni: d.muni || '', localRate: '', recDeed: '', recMtg: '', ttPayer: d.ttPayer || 'split', daysInterest: num(d.daysInterest), moTax: num(d.moTax), moIns: num(d.moIns),
+    Object.assign(e, { county: d.county || C.muniCounty(d.muni), muni: d.muni || '', localRate: '', recDeed: '', recMtg: '', deedPages: num(d.deedPages) || C.DEED_PAGES, mtgPages: num(d.mtgPages) || C.MTG_PAGES, ttPayer: d.ttPayer || 'split', daysInterest: num(d.daysInterest), moTax: num(d.moTax), moIns: num(d.moIns),
       ownersTitle: d.ownersTitle !== false, enhanced: !!d.enhanced, enhancedPct: num(d.enhancedPct), hoiFirstYear: d.hoiFirstYear !== false, closeDate: '' });
     e.removed = []; e.fees = C.feesFor(tpl, e.loanType);
   }
@@ -505,6 +511,8 @@
   /* ── state → inputs ── */
   function fill() {
     const e = est();
+    if (e.deedPages == null) e.deedPages = num(tplOf(e).defaults.deedPages) || C.DEED_PAGES;
+    if (e.mtgPages == null) e.mtgPages = num(tplOf(e).defaults.mtgPages) || C.MTG_PAGES;
     $('#muni').innerHTML = muniOptions(e.county);
     $$('#inputs [data-k]').forEach(el => {
       const v = e[el.dataset.k];
@@ -592,7 +600,10 @@
 
     $('#titleFacts').innerHTML = 'Transfer tax <b>' + pct(R.transfer.rate) + '</b> (1% state + ' + pct(R.transfer.local) + ' local) = <b>' + money(R.transfer.total) + '</b>; buyer pays <b>' + money(R.transfer.buyer) + '</b>' +
       '<br>Title insurance <b>' + money(R.title.total) + '</b> = lender\u2019s policy <b>' + money(R.title.lender) + '</b> + owner\u2019s policy <b>' + money(R.title.owner) + '</b> &mdash; PA filed Sale rate' + (e.ownersTitle !== false && e.enhanced ? ' + ' + num(e.enhancedPct) + '% enhanced' : '') +
-      '<br>Recording' + (e.county ? ' in ' + esc(e.county) + ' County' : '') + ': deed <b>' + money(R.recording.deed) + '</b> + mortgage <b>' + money(R.recording.mtg) + '</b>';
+      '<br>Recording' + (e.county ? ' in ' + esc(e.county) + ' County' : '') + ': deed <b>' + money(R.recording.deed) + '</b> + mortgage <b>' + money(R.recording.mtg) + '</b>' +
+      (R.recording.source === 'schedule' ? ' &mdash; county schedule effective ' + esc(R.recording.asOf) + (R.recording.byPage ? ', ' + R.recording.deedPages + '-page deed and ' + R.recording.mtgPages + '-page mortgage' : ', flat fees') :
+        R.recording.source === 'template' ? ' &mdash; from your fee template' : '');
+    $('#pgDeedF').hidden = $('#pgMtgF').hidden = !(R.recording.source === 'schedule' && R.recording.byPage);
 
     $('#warns').innerHTML = R.warnings.map(w => '<div>' + esc(w) + '</div>').join('');
     $('#exampleBar').hidden = !doc.example;
@@ -913,7 +924,7 @@
             amt: { conv: num(+(f.amt || {}).conv), fha: num(+(f.amt || {}).fha), va: num(+(f.amt || {}).va), usda: num(+(f.amt || {}).usda) } })),
           recording: (() => { const out = { '*': { deed: 0, mtg: 0 } }, r = src.recording || {}; ['*'].concat(C.COUNTIES).forEach(k => { if (r[k]) out[k] = { deed: num(+r[k].deed), mtg: num(+r[k].mtg) }; }); return out; })(),
           defaults: { county: C.COUNTIES.includes(src.defaults.county) ? src.defaults.county : '', muni: C.MUNIS.some(m => m.m === src.defaults.muni) ? src.defaults.muni : '', ttPayer: ['split', 'buyer', 'seller'].includes(src.defaults.ttPayer) ? src.defaults.ttPayer : 'split',
-            daysInterest: num(+src.defaults.daysInterest), moTax: num(+src.defaults.moTax), moIns: num(+src.defaults.moIns), enhancedPct: num(+src.defaults.enhancedPct) || base.enhancedPct,
+            daysInterest: num(+src.defaults.daysInterest), moTax: num(+src.defaults.moTax), moIns: num(+src.defaults.moIns), deedPages: num(+src.defaults.deedPages) || C.DEED_PAGES, mtgPages: num(+src.defaults.mtgPages) || C.MTG_PAGES, enhancedPct: num(+src.defaults.enhancedPct) || base.enhancedPct,
             down: { conv: num(+src.defaults.down.conv), fha: num(+src.defaults.down.fha), va: num(+src.defaults.down.va), usda: num(+src.defaults.down.usda) },
             ownersTitle: src.defaults.ownersTitle !== false, enhanced: !!src.defaults.enhanced, hoiFirstYear: src.defaults.hoiFirstYear !== false } };
         templates.push(t); fillTplSelects(); $('#teSel').value = t.id; renderTplEditor(); toast('Imported “' + t.name + '”');
@@ -930,6 +941,13 @@
     const mine = (d.templates || []).filter(okTpl);
     if (mine.length) templates = mine;
     else { const local = (LS.get('templates', []) || []).filter(okTpl); if (local.length) templates = local; pushTemplates(); }
+    let tidied = false;
+    templates.forEach(t => {
+      const ph = t.recording && t.recording.Philadelphia;
+      if (ph && num(ph.deed) === 256.75 && num(ph.mtg) === 268.75) { delete t.recording.Philadelphia; tidied = true; }   // early placeholder split
+      if (t.defaults.deedPages == null) { t.defaults.deedPages = C.DEED_PAGES; t.defaults.mtgPages = C.MTG_PAGES; tidied = true; }
+    });
+    if (tidied && mine.length) pushTemplates();
     doc = LS.get('draft.' + user.id, null);
     if (!doc || !Array.isArray(doc.scenarios) || !doc.scenarios.length) doc = exampleDoc();
     doc.active = Math.min(doc.active || 0, doc.scenarios.length - 1);

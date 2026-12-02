@@ -152,7 +152,7 @@
 
   /* comparison */
   .cmp { width:100%; border-collapse:collapse; margin-top:0.923em; font-variant-numeric:tabular-nums; }
-  .cmp th, .cmp td { padding:0.385em 0.769em; text-align:right; border-bottom:1px solid var(--line); }
+  .cmp th, .cmp td { padding:0.2em 0.769em; text-align:right; border-bottom:1px solid var(--line); }
   .cmp th:first-child, .cmp td:first-child { text-align:left; color:#333; font-weight:500; }
   .cmp thead th { background:var(--black); color:var(--white); font-size:0.84em; padding:0.615em 0.769em; vertical-align:bottom; }
   .cmp thead th small { display:block; font-weight:500; color:var(--silver); font-size:0.86em; }
@@ -160,6 +160,12 @@
   .cmp tr.tot td { font-weight:800; font-size:1.12em; background:var(--kelly-light); border-bottom:1.5px solid var(--kelly); }
   .cmp td.best { color:var(--kelly-dark); }
   .cmp td.best::after { content:' ◂ lowest'; font-size:0.72em; font-weight:700; letter-spacing:0.03em; }
+  .cmp tr.note td { font-size:0.82em; color:var(--silver-dark); border-bottom:0; padding-top:0.2em; }
+  .takeaways { margin-top:1em; display:grid; grid-template-columns:1fr 1fr; gap:0 2em; }
+  .takeaways h5 { font-size:0.74em; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:var(--kelly-dark); border-bottom:1.5px solid var(--kelly); padding-bottom:0.25em; margin-bottom:0.4em; }
+  .takeaways p { padding:0.2em 0; line-height:1.4; }
+  .takeaways p b { font-weight:700; }
+  .ratenote { margin-top:0.9em; font-style:italic; font-size:0.9em; color:color-mix(in srgb, var(--kelly) 62%, white); }
 
   /* dialogs */
   dialog { border:0; border-radius:14px; padding:0; width:min(980px,calc(100vw - 24px)); max-height:calc(100vh - 24px); box-shadow:0 20px 70px rgba(0,0,0,.35); margin:auto; }
@@ -204,7 +210,7 @@
   @media (max-width:560px) {
     .sheet { padding:18px 14px; font-size:12px; }
     .sh-head { flex-direction:column; } .sh-by { text-align:left; max-width:none; }
-    .sh-loan, .two, .sums { grid-template-columns:1fr; }
+    .sh-loan, .two, .sums, .takeaways { grid-template-columns:1fr; }
     .frow { grid-template-columns:minmax(0,1fr) 92px auto 24px; }
   }
   @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
@@ -212,7 +218,7 @@
   /* off-screen copy used to size the type so the worksheet prints on one page */
   .sheet.pfit { position:absolute; left:-9999px; top:0; width:735px; padding:0; box-shadow:none; border-radius:0; }
   .sheet.pfit .reg { font-size:12pt; }
-  .sheet.pfit .sh-loan, .sheet.pfit .two, .sheet.pfit .sums { grid-template-columns:1fr 1fr; }
+  .sheet.pfit .sh-loan, .sheet.pfit .two, .sheet.pfit .sums, .sheet.pfit .takeaways { grid-template-columns:1fr 1fr; }
   .sheet.pfit .sh-head { flex-direction:row; } .sheet.pfit .sh-by { text-align:right; max-width:52%; }
   .sheet.pfit .sign { margin-top:2.4em; } .sheet.pfit .no-print { display:none; }
 
@@ -225,7 +231,7 @@
     .output { position:static; max-height:none; overflow:visible; border-radius:0; }
     .sheet { box-shadow:none; border-radius:0; padding:0; font-size:var(--pf, 9.4pt); background:#fff; }
     .sheet .reg { font-size:12pt; }
-    .sh-loan, .two, .sums { grid-template-columns:1fr 1fr; } .sh-head { flex-direction:row; } .sh-by { text-align:right; max-width:52%; }
+    .sh-loan, .two, .sums, .takeaways { grid-template-columns:1fr 1fr; } .sh-head { flex-direction:row; } .sh-by { text-align:right; max-width:52%; }
     .sign { margin-top:2.4em; }
     #sheet { display:block !important; } #compare { display:none !important; }
     body[data-print=compare] #sheet { display:none !important; } body[data-print=compare] #compare { display:block !important; }
@@ -692,21 +698,67 @@
 
   /* ── side-by-side comparison ── */
   function renderCompare() {
-    const rs = doc.scenarios.map(calcE);
+    const rs = doc.scenarios.map(calcE), N = rs.length;
     const low = f => { const v = rs.map(f), m = Math.min.apply(null, v); return v.filter(x => x === m).length === 1 ? v.indexOf(m) : -1; };
     const row = (label, f, cls, best) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + label + '</td>' + rs.map((r, i) => '<td' + (best === i ? ' class="best"' : '') + '>' + f(r, doc.scenarios[i]) + '</td>').join('') + '</tr>';
-    const grp = t => '<tr class="grp"><td colspan="' + (rs.length + 1) + '">' + t + '</td></tr>';
+    const grp = t => '<tr class="grp"><td colspan="' + (N + 1) + '">' + t + '</td></tr>';
+    const span = months => { const y = Math.floor(months / 12), m = months % 12; return (y ? y + (y === 1 ? ' yr' : ' yrs') : '') + (y && m ? ' ' : '') + (m ? m + (m === 1 ? ' mo' : ' mos') : ''); };
+    const opt = i => 'Option ' + LETTERS[i];
+
     let h = headHtml('Loan Options — Side by Side');
-    h += '<table class="cmp"><thead><tr><th></th>' + rs.map((r, i) => '<th>Option ' + LETTERS[i] + '<small>' + esc(optLabel(doc.scenarios[i], r)) + '</small></th>').join('') + '</tr></thead><tbody>' +
+    h += '<table class="cmp"><thead><tr><th></th>' + rs.map((r, i) => '<th>' + opt(i) + '<small>' + esc(optLabel(doc.scenarios[i], r)) + '</small></th>').join('') + '</tr></thead><tbody>' +
       grp('The loan') + row('Loan type', r => esc(r.typeLabel)) + row('Sale price', r => money(r.price)) +
       row('Down payment', r => money(r.down) + ' (' + (+r.downPct.toFixed(2)) + '%)') + row('Loan amount', r => money(r.loan)) +
       row('Interest rate', r => r.rate ? r.rate.toFixed(3) + '%' : '—') + row('Est. APR', r => r.apr != null ? r.apr.toFixed(3) + '%' : '—') + row('Term', r => r.termY + ' years') +
       grp('Monthly payment') + row('Principal &amp; interest', r => money(r.pi)) + row('Mortgage insurance', r => money(r.mi)) +
-      row('Taxes &amp; insurance', r => money(r.taxMo + r.hoiMo + r.floodMo)) + row('HOA / condo fee', r => money(r.hoa)) +
+      row('Taxes &amp; insurance', r => money(r.taxMo + r.hoiMo + r.floodMo)) + (rs.some(r => r.hoa > 0) ? row('HOA / condo fee', r => money(r.hoa)) : '') +
       row('Est. monthly payment', r => money(r.monthly), 'tot', low(r => r.monthly)) +
       grp('Cash needed at closing') + row('Down payment', r => money(r.down)) + row('Closing costs', r => money(r.closing)) +
-      row('Prepaids &amp; escrow', r => money(r.prepaidsTotal)) + row('Credits', r => r.creditsTotal ? '&minus;' + money(r.creditsTotal) : money(0)) +
-      row('Est. funds to close', r => money(r.funds), 'tot', low(r => r.funds)) + '</tbody></table>';
+      row('Prepaids &amp; escrow', r => money(r.prepaidsTotal)) + (rs.some(r => r.creditsTotal > 0) ? row('Credits', r => r.creditsTotal ? '&minus;' + money(r.creditsTotal) : money(0)) : '') +
+      row('Est. funds to close', r => money(r.funds), 'tot', low(r => r.funds));
+
+    /* what each loan has cost after 5 and 10 years */
+    [5, 10].forEach(yrs => {
+      const la = rs.map(r => C.lookAhead(r, yrs * 12)), at = f => (r, e) => f(la[rs.indexOf(r)]);
+      const v = la.map(x => x.cost), m = Math.min.apply(null, v), best = v.filter(x => x === m).length === 1 ? v.indexOf(m) : -1;
+      h += grp('After ' + yrs + ' years') + row('Interest paid', at(x => money(x.interest))) + (la.some(x => x.mi > 0) ? row('Mortgage insurance paid', at(x => money(x.mi))) : '') +
+        row('Closing costs, after credits', at(x => money(x.upfront))) +
+        (la.some(x => x.financedFee > 0) ? row('Upfront fee financed into the loan', at(x => money(x.financedFee))) : '') +
+        row('Cost of the loan', at(x => money(x.cost)), 'tot', best) +
+        row('Loan balance left', at(x => money(x.balance)));
+    });
+    h += '<tr class="note"><td colspan="' + (N + 1) + '">Cost of the loan is money that doesn&rsquo;t come back: interest, mortgage insurance, closing costs after credits, and any upfront fee financed into the loan. Taxes, homeowner&rsquo;s insurance and escrow deposits aren&rsquo;t counted.</td></tr></tbody></table>';
+
+    /* plain-English trade-offs, each option against Option A */
+    const trade = [];
+    for (let i = 1; i < N; i++) {
+      const a = rs[0], b = rs[i], cash = r2(b.funds - a.funds), pay = r2(b.monthly - a.monthly), nm = opt(i);
+      const sameDeal = Math.abs(a.down - b.down) < 0.005 && Math.abs(a.price - b.price) < 0.005;
+      if (Math.abs(cash) < 0.005 && Math.abs(pay) < 0.005) trade.push('<b>' + nm + '</b> needs the same cash and has the same payment as Option A.');
+      else if (cash <= 0 && pay <= 0) trade.push('<b>' + nm + '</b> is lower on both counts than Option A: ' + money(-cash) + ' less cash at closing and ' + money(-pay) + ' less a month.');
+      else if (cash >= 0 && pay >= 0) trade.push('<b>' + nm + '</b> is higher on both counts than Option A: ' + money(cash) + ' more cash at closing and ' + money(pay) + ' more a month.');
+      else if (!sameDeal) trade.push('<b>' + nm + '</b> needs ' + money(Math.abs(cash)) + (cash > 0 ? ' more' : ' less') + ' cash at closing than Option A and the payment is ' + money(Math.abs(pay)) + (pay > 0 ? ' higher' : ' lower') + ' a month. The down payments differ, so part of that cash is equity, not cost.');
+      else {
+        const hi = cash > 0 ? b : a, lo = cash > 0 ? a : b, be = C.breakEven(hi, lo), who = cash > 0 ? nm : 'Option A', other = cash > 0 ? 'Option A' : nm;
+        trade.push('<b>' + who + '</b> costs ' + money(Math.abs(cash)) + ' more up front than ' + other + ' and saves ' + money(Math.abs(pay)) + ' a month. ' +
+          (be ? 'It pays for itself in <b>' + be + ' months</b> (' + span(be) + ').' : 'It does not pay for itself within the loan term.'));
+      }
+    }
+    /* when mortgage insurance ends */
+    const mi = rs.map((r, i) => {
+      const e = C.miEnd(r), nm = '<b>' + opt(i) + ':</b> ';
+      if (!e.has) return nm + 'no monthly mortgage insurance.';
+      if (e.life) return nm + (r.type === 'usda' ? 'the annual fee' : 'mortgage insurance') + ' stays for the life of the loan &mdash; ' + money(C.lookAhead(r, 120).mi) + ' over the first 10 years.';
+      return nm + 'mortgage insurance ends after ' + span(e.months) + ', ' + money(e.total) + ' in all.' + (r.type === 'conv' ? ' It can be removed sooner on request once the balance reaches 80% of the home&rsquo;s original value.' : '');
+    });
+    h += '<div class="takeaways"><div><h5>The trade-off</h5>' + trade.map(t => '<p>' + t + '</p>').join('') + '</div><div><h5>Mortgage insurance</h5>' + mi.map(t => '<p>' + t + '</p>').join('') + '</div></div>';
+
+    /* a quiet reminder of what the rate itself is worth */
+    const steps = rs.map(r => r.rate ? C.rateStep(r) : 0).filter(x => x > 0);
+    if (steps.length) {
+      const lo = Math.min.apply(null, steps), hi = Math.max.apply(null, steps);
+      h += '<p class="ratenote">For scale: each &frac18;% in rate moves the monthly payment by about ' + (Math.round(lo) === Math.round(hi) ? money0(lo) : money0(lo) + '&ndash;' + money0(hi)) + ' on these loans.</p>';
+    }
     if (doc.notes && doc.notes.trim()) h += '<div class="notes"><b>Notes</b>' + esc(doc.notes.trim()) + '</div>';
     $('#compare').innerHTML = h + footHtml();
   }

@@ -299,6 +299,7 @@
     if (grant > 0) credits.push({ name: String(e.grantName || '').trim().slice(0, 60) || 'Grant', amt: grant });
     if (earnest > 0) credits.push({ name: 'Earnest Money Deposit', amt: earnest });
     const creditsTotal = r2(credits.reduce((s, x) => s + x.amt, 0));
+    const netClosing = Math.max(0, r2(closing - sellerCredit - lenderCredit - grant));   // closing costs the buyer actually bears
     const funds = r2(down + closing + prepaidsTotal - creditsTotal);
 
     /* Monthly payment */
@@ -319,8 +320,46 @@
       transfer: { local, rate: ttRate, total: ttTotal, buyer: ttBuyer },
       recording: { deed: recDeed, mtg: recMtg, autoDeed: recAuto.deed, autoMtg: recAuto.mtg, source: recAuto.source, asOf: recAuto.asOf, checked: recAuto.checked, byPage: !!recAuto.byPage, deedPages, mtgPages },
       sections: S, secTotals, closing, prepaid, reserves, prepaidTotal, reserveTotal, prepaidsTotal,
-      credits, creditsTotal, funds, taxMo, hoiMo, floodMo, hoa, monthly, apr, financeCharge, warnings: W,
+      credits, creditsTotal, netClosing, miStream, funds, taxMo, hoiMo, floodMo, hoa, monthly, apr, financeCharge, warnings: W,
     };
+  }
+
+  /* ── Looking ahead: what a loan has cost after a number of months ──
+     Interest and mortgage insurance paid, principal paid down and the balance left,
+     all from the scheduled payments. "Cost" is money that does not come back:
+     interest + mortgage insurance + closing costs after credits + any financed upfront fee. */
+  function lookAhead(r, months) {
+    const m = Math.min(Math.round(months), r.n), i = r.rate / 1200;
+    let bal = r.loan, interest = 0, mi = 0;
+    for (let k = 0; k < m; k++) {
+      const int = bal * i;
+      interest += int; mi += r.miStream[k] || 0;
+      bal = Math.max(0, bal + int - r.pi);
+    }
+    const financedFee = r.financed ? r.upfront : 0;
+    return { months: m, interest: r2(interest), mi: r2(mi), principal: r2(r.loan - bal), balance: r2(bal), upfront: r.netClosing, financedFee,
+      cost: r2(interest + mi + r.netClosing + financedFee) };
+  }
+  /* When monthly mortgage insurance stops, and what it totals. */
+  function miEnd(r) {
+    if (!(r.mi > 0)) return { has: false };
+    let last = -1, total = 0;
+    for (let k = 0; k < r.n; k++) if (r.miStream[k] > 0) { last = k; total += r.miStream[k]; }
+    return { has: true, months: last + 1, life: last + 1 >= r.n, total: r2(total) };
+  }
+  /* Payment change for one eighth of a point in rate. */
+  const rateStep = r => r2(payment(r.loan, r.rate + 0.125, r.n) - payment(r.loan, r.rate, r.n));
+  /* The month the option with more cash up front has made that back through its lower
+     payment (principal, interest and mortgage insurance only). null = never within the term. */
+  function breakEven(hi, lo) {
+    let gap = hi.funds - lo.funds;
+    if (!(gap > 0)) return null;
+    const n = Math.min(hi.n, lo.n);
+    for (let k = 0; k < n; k++) {
+      gap -= (lo.pi + (lo.miStream[k] || 0)) - (hi.pi + (hi.miStream[k] || 0));
+      if (gap <= 0) return k + 1;
+    }
+    return null;
   }
 
   function money(x) { return (x < 0 ? '-$' : '$') + Math.abs(num(x)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -371,7 +410,7 @@
     };
   }
 
-  const api = { calc, titleBasic, pmiRate, fhaAnnualRate, vaFundingRate, payment, solveApr, money, muniRate,
+  const api = { calc, lookAhead, miEnd, rateStep, breakEven, titleBasic, pmiRate, fhaAnnualRate, vaFundingRate, payment, solveApr, money, muniRate,
     starterTemplate, newEstimate, feesFor, recFor, muniCounty, COUNTIES, REC_SCHEDULES, REC_CHECKED, ENHANCED_PCT, DEED_PAGES, MTG_PAGES, MUNIS, FICO_BANDS, FICO_LABELS, LOAN_TYPES, SECTIONS, STATE_TT, STD_LOCAL_TT, r2, num };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CCW = api;
 })(typeof window !== 'undefined' ? window : globalThis);

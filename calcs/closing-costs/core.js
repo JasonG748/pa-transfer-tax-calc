@@ -259,7 +259,8 @@
       sub: [recMtg > 0 ? 'mortgage ' + money(recMtg) : '', recDeed > 0 ? 'deed ' + money(recDeed) : ''].filter(Boolean).join(' / ') });
     if (tpl && tpl.recording && price > 0 && !(recDeed > 0) && !(recMtg > 0))
       W.push('No recording fees are set for ' + (e.county ? e.county + ' County' : 'this county') + ' — add them to your fee template, or enter them under Title & Transfer Tax.');
-    if (ttBuyer > 0) S.gov.push({ name: 'Transfer Tax (' + +(ttRate * share).toFixed(3) + '%)', amt: ttBuyer, auto: true });
+    if (ttBuyer > 0) S.gov.push({ name: 'Transfer Tax (' + +(ttRate * share).toFixed(3) + '%)', amt: ttBuyer, auto: true,
+      sub: 'state ' + STATE_TT + '% / local ' + +local.toFixed(3) + '%' + (share === 1 ? ' · buyer pays all' : ' · split 50/50') });
     const secTotals = {};
     let closing = 0;
     for (const k in S) { secTotals[k] = r2(S[k].reduce((s, x) => s + x.amt, 0)); closing += secTotals[k]; }

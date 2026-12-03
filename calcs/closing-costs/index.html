@@ -693,7 +693,7 @@
 
     if (r.rate) h += '<p class="ratenote">For scale: each &frac18;% in rate moves this monthly payment by ' + money(C.rateStep(r)) + '.</p>';
     if (doc.notes && doc.notes.trim()) h += '<div class="notes"><b>Notes</b>' + esc(doc.notes.trim()) + '</div>';
-    h += '<div class="sign"><div><span>Buyer</span><span>Date</span></div><div><span>Co-buyer</span><span>Date</span></div></div>' + footHtml();
+    h += '<div class="sign"><div><span>Borrower</span><span>Date</span></div><div><span>Co-borrower</span><span>Date</span></div></div>' + footHtml();
     $('#sheet').innerHTML = h;
   }
 

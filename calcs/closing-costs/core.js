@@ -255,8 +255,8 @@
     const recAuto = recFor(tpl, e.county, deedPages, mtgPages);
     const recDeed = r2(e.recDeed != null && e.recDeed !== '' ? num(e.recDeed) : recAuto.deed);
     const recMtg = r2(e.recMtg != null && e.recMtg !== '' ? num(e.recMtg) : recAuto.mtg);
-    if (recDeed > 0) S.gov.push({ name: 'Recording Fee — Deed', amt: recDeed, auto: true });
-    if (recMtg > 0) S.gov.push({ name: 'Recording Fee — Mortgage', amt: recMtg, auto: true });
+    if (recDeed > 0 || recMtg > 0) S.gov.push({ name: 'County Recording Fee', amt: r2(recDeed + recMtg), auto: true,
+      sub: [recMtg > 0 ? 'mortgage ' + money(recMtg) : '', recDeed > 0 ? 'deed ' + money(recDeed) : ''].filter(Boolean).join(' / ') });
     if (tpl && tpl.recording && price > 0 && !(recDeed > 0) && !(recMtg > 0))
       W.push('No recording fees are set for ' + (e.county ? e.county + ' County' : 'this county') + ' — add them to your fee template, or enter them under Title & Transfer Tax.');
     if (ttBuyer > 0) S.gov.push({ name: 'Transfer Tax (' + +(ttRate * share).toFixed(3) + '%)', amt: ttBuyer, auto: true });

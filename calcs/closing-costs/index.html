@@ -129,6 +129,7 @@
   .kv span:last-child { font-weight:600; font-variant-numeric:tabular-nums; text-align:right; }
   .kv.strong span { font-weight:800; color:#000; }
   .kv.sub span:first-child { color:var(--silver-dark); }
+  .kvnote { font-size:0.8em; font-weight:400; color:var(--silver-dark); margin:-0.15em 0 0.2em 0.9em; }
   .band { display:flex; justify-content:space-between; align-items:baseline; background:var(--black); color:var(--white); padding:0.462em 1.077em; border-radius:0.462em; margin:1.077em 0 0.615em; font-weight:700; font-size:0.86em; letter-spacing:0.08em; text-transform:uppercase; }
   .band span:last-child { font-size:1.18em; letter-spacing:0; font-variant-numeric:tabular-nums; }
   .two { display:grid; grid-template-columns:1fr 1fr; gap:0 2em; }
@@ -569,7 +570,7 @@
     if (!R) return;
     $$('#fees [data-auto]').forEach(el => {
       el.innerHTML = R.sections[el.dataset.auto].filter(x => x.auto).map(x =>
-        '<div class="arow"><span>' + esc(x.name) + '<em>auto</em></span><span>' + money(x.amt) + '</span></div>').join('');
+        '<div class="arow"><span>' + esc(x.name) + '<em>auto</em>' + (x.sub ? '<br><small style="font-weight:400;color:var(--silver-dark)">' + esc(x.sub) + '</small>' : '') + '</span><span>' + money(x.amt) + '</span></div>').join('');
     });
   }
 
@@ -639,7 +640,7 @@
   /* ── worksheet ── */
   const kv = (a, b, cls) => '<div class="kv' + (cls ? ' ' + cls : '') + '"><span>' + a + '</span><span>' + b + '</span></div>';
   const box = (title, rows, total) => '<div class="box"><h5><span>' + esc(title) + '</span><span>' + (total != null ? money(total) : '') + '</span></h5>' +
-    (rows.length ? rows.map(x => kv(esc(x.name), money(x.amt))).join('') : '<div class="none">&mdash;</div>') + '</div>';
+    (rows.length ? rows.map(x => kv(esc(x.name), money(x.amt)) + (x.sub ? '<div class="kvnote">' + esc(x.sub) + '</div>' : '')).join('') : '<div class="none">&mdash;</div>') + '</div>';
   const today = () => new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
   const REG = 'Your actual rate, payment, and costs could be higher. Get an official Loan Estimate before choosing a loan.';
   function preparer() {

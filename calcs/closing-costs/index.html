@@ -679,7 +679,7 @@
       box(C.SECTIONS.title, r.sections.title, r.secTotals.title) + (r.sections.other.length ? box(C.SECTIONS.other, r.sections.other, r.secTotals.other) : '') + '</div></div>';
 
     h += '<div class="band"><span>Prepaids &amp; Escrow</span><span>' + money(r.prepaidsTotal) + '</span></div><div class="two">' +
-      box('Items Paid in Advance', r.prepaid, r.prepaidTotal) + box(e.waiveEscrow ? 'Escrow Reserves — waived' : 'Reserves Deposited into Escrow', r.reserves, r.reserveTotal) + '</div>';
+      box('Items Paid in Advance', r.prepaid, r.prepaidTotal) + box(e.waiveEscrow ? 'Escrows — waived' : 'Escrows & Tax Prorations', r.reserves, r.reserveTotal) + '</div>';
 
     let funds = kv('Down payment', money(r.down)) + kv('Closing costs', money(r.closing)) + kv('Prepaids &amp; escrow', money(r.prepaidsTotal));
     r.credits.forEach(c => { funds += kv(esc(c.name), '&minus;' + money(c.amt), 'sub'); });
